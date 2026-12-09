@@ -590,6 +590,14 @@
   .hy-seg button.on[data-type="win"]{ background:var(--pos-soft); border-color:var(--pos); color:var(--pos); box-shadow:0 0 18px -6px var(--pos); }
   .hy-seg button.on[data-type="loss"]{ background:var(--neg-soft); border-color:var(--neg); color:var(--neg); box-shadow:0 0 18px -6px var(--neg); }
   .hy-seg button.on[data-type="break"]{ background:rgba(153,161,181,.16); border-color:var(--text-dim); color:var(--text); }
+  .hy-evbar{ display:flex; gap:6px; flex-wrap:wrap; }
+  .hy-evbar button{ font-family:var(--font-mono); font-size:11.5px; font-weight:600; color:var(--text-dim); cursor:pointer; padding:8px 12px; border-radius:11px; background:rgba(255,255,255,.04); border:1px solid var(--line); transition:all .18s ease; }
+  .hy-evbar button:hover{ color:var(--text); transform:translateY(-1px); }
+  .hy-evbar button.on{ color:var(--text); border-color:var(--teal); background:var(--teal-soft); box-shadow:0 0 16px -6px var(--teal); }
+  .hy-evbar button.win:not(.on){ border-color:rgba(62,207,142,.45); } .hy-evbar button.loss:not(.on){ border-color:rgba(227,104,98,.45); } .hy-evbar button.pending:not(.on){ border-color:var(--violet); }
+  .hy-evbar button.add{ color:var(--gold); border-style:dashed; border-color:rgba(232,184,75,.55); background:var(--gold-soft); }
+  .hy-day .ec{ position:absolute; top:4px; right:5px; font-style:normal; font-family:var(--font-mono); font-size:9px; font-weight:700; color:var(--bg); background:var(--gold); border-radius:999px; min-width:14px; height:14px; line-height:14px; text-align:center; padding:0 3px; }
+  .hy-day.even{ border-color:var(--text-dim); } .hy-day.even .v{ color:var(--text-dim); }
   .hy-combo{ grid-column:1/-1; }
   .hy-combo.off .hy-odds-part{ display:none; }
   .hy-legs{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; grid-column:1/-1; }
@@ -1206,7 +1214,8 @@
         <div class="form-grid">
           <div class="field"><label for="hDate">Fecha</label><input id="hDate" type="date"></div>
           <div class="field"><label>Semana</label><div class="hy-weekchip" id="hWeekChip">—</div></div>
-          <div class="field span2"><label>Resultado del día</label>
+          <div class="field span2"><label>Eventos del día <span class="opt">(por defecto 1 · añade otro si apostaste dos veces)</span></label><div class="hy-evbar" id="hEvBar"></div></div>
+          <div class="field span2"><label>Resultado del evento</label>
             <div class="hy-seg" id="hSeg">
               <button type="button" data-type="pending" class="on">Pendiente</button>
               <button type="button" data-type="win">Verde ✔</button>
@@ -2355,7 +2364,7 @@ window.HYB = (function(){
   const MESC = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
   const DIAS = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'];
   const TYPES = ['win','loss','break','pending'];
-  const TNAME = { win:'VERDE', loss:'ROJO', 'break':'BREAK DAY', pending:'PENDIENTE' };
+  const TNAME = { win:'VERDE', loss:'ROJO', 'break':'BREAK DAY', pending:'PENDIENTE', even:'NETO 0' };
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -2371,14 +2380,19 @@ window.HYB = (function(){
         if(r.cfg.base === 'week') o.cfg.base = 'week';
       }
       Object.keys(r.days || {}).forEach(k=>{
-        const d = r.days[k]; if(!/^\d{4}-\d{2}-\d{2}$/.test(k) || !d || TYPES.indexOf(d.type) < 0) return;
-        o.days[k] = {
-          type:d.type, kind:[1,2,3,4].indexOf(+d.kind) >= 0 ? +d.kind : 2,
-          legs:Array.isArray(d.legs) ? d.legs.filter(isNum).slice(0,4) : [],
-          odds:isNum(d.odds) ? d.odds : 0, prob:isNum(d.prob) ? d.prob : null,
-          stake:isNum(d.stake) ? d.stake : 0, desc:typeof d.desc === 'string' ? d.desc.slice(0,2000) : '',
-          ts:isNum(d.ts) ? d.ts : 0
-        };
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(k)) return;
+        const raw = Array.isArray(r.days[k]) ? r.days[k] : [r.days[k]], evs = [];
+        raw.slice(0,10).forEach(d=>{
+          if(!d || TYPES.indexOf(d.type) < 0) return;
+          evs.push({
+            type:d.type, kind:[1,2,3,4].indexOf(+d.kind) >= 0 ? +d.kind : 2,
+            legs:Array.isArray(d.legs) ? d.legs.filter(isNum).slice(0,4) : [],
+            odds:isNum(d.odds) ? d.odds : 0, prob:isNum(d.prob) ? d.prob : null,
+            stake:isNum(d.stake) ? d.stake : 0, desc:typeof d.desc === 'string' ? d.desc.slice(0,2000) : '',
+            ts:isNum(d.ts) ? d.ts : 0
+          });
+        });
+        if(evs.length) o.days[k] = evs;
       });
       Object.keys(r.closes || {}).forEach(k=>{
         const c = r.closes[k]; if(!/^\d{4}-\d{2}$/.test(k) || !c || !isNum(c.pct)) return;
@@ -2461,17 +2475,23 @@ window.HYB = (function(){
         wk = { start:iso, startCap:cap, end:iso, endCap:cap, w:0, l:0, b:0, p:0, closed:false };
         res.weeks.push(wk);
       }
-      const rec = H.days[iso] || null;
+      const evs = H.days[iso] || [];
       const base = cfg.base === 'week' ? wk.startCap : cap;
       const startCap = cap;
-      let profit = 0;
-      if(rec){
-        if(rec.type === 'win') profit = base * (rec.stake/100) * (rec.odds - 1);
-        else if(rec.type === 'loss') profit = -base * (rec.stake/100);
-      }
+      let profit = 0, stakeMoney = 0, nWL = 0, nP = 0; const evProfits = [];
+      evs.forEach(rec => {
+        let pf = 0;
+        if(rec.type === 'win'){ pf = base * (rec.stake/100) * (rec.odds - 1); nWL++; }
+        else if(rec.type === 'loss'){ pf = -base * (rec.stake/100); nWL++; }
+        else if(rec.type === 'pending') nP++;
+        if(rec.type !== 'break') stakeMoney += base * rec.stake/100;
+        evProfits.push(pf); profit += pf;
+        const k = { win:'w', loss:'l', 'break':'b', pending:'p' }[rec.type]; wk[k]++; mAgg[k]++; mAgg.n++;
+      });
       cap = startCap + profit;
       const dayEnd = cap;
-      if(rec){ const k = { win:'w', loss:'l', 'break':'b', pending:'p' }[rec.type]; wk[k]++; mAgg[k]++; mAgg.n++; }
+      let dtype = 'none';
+      if(evs.length){ if(nWL) dtype = profit > 1e-9 ? 'win' : (profit < -1e-9 ? 'loss' : 'even'); else dtype = nP ? 'pending' : 'break'; }
       mAgg.calcEnd = cap;
       let adj = 0;
       if(ymOf(addD(iso,1)) !== ym){
@@ -2482,8 +2502,8 @@ window.HYB = (function(){
       mAgg.endCap = cap;
       wk.end = iso; wk.endCap = cap; if(wd === 6) wk.closed = true;
       const row = {
-        iso, rec, type:rec ? rec.type : 'none', startCap, dayEnd, endCap:cap, profit, adj, base,
-        factor:dayEnd/startCap, net:profit/startCap, stakeMoney:rec && rec.stake ? base*rec.stake/100 : 0,
+        iso, evs, rec:evs.length ? evs[0] : null, type:dtype, startCap, dayEnd, endCap:cap, profit, adj, base, evProfits,
+        factor:dayEnd/startCap, net:profit/startCap, stakeMoney,
         wkStartCap:wk.startCap, moStartCap:mAgg.startCap
       };
       res.rows.push(row); res.byDate[iso] = row;
@@ -2501,8 +2521,9 @@ window.HYB = (function(){
   let calYm = todayISO().slice(0,7);
   let barMode = 'day';
   let sel = todayISO();
-  const F = { type:'pending', editing:false };
+  const F = { type:'pending', editing:false, ev:0 };
   let mEditYm = '';
+  let delArm = null;
 
   /* ---------- lectura del formulario ---------- */
   function legsVisible(){ return +$('hKind').value === 1 ? 0 : +$('hKind').value; }
@@ -2531,9 +2552,12 @@ window.HYB = (function(){
     document.querySelectorAll('#hSeg button').forEach(b => b.classList.toggle('on', b.dataset.type === t));
     $('hCombo').classList.toggle('off', t === 'break');
   }
-  function fillForm(date){
-    const rec = H.days[date] || null;
-    sel = date; $('hDate').value = date;
+  function fillForm(date, idx){
+    const evs = H.days[date] || [];
+    if(idx == null) idx = 0;
+    if(idx > evs.length) idx = evs.length;
+    const rec = evs[idx] || null;
+    sel = date; F.ev = idx; $('hDate').value = date;
     F.editing = !!rec;
     setSeg(rec ? rec.type : 'pending');
     $('hKind').value = String(rec ? rec.kind : 2);
@@ -2544,13 +2568,24 @@ window.HYB = (function(){
     $('hProb').value = rec && rec.prob != null ? String(rec.prob).replace('.',',') : '';
     $('hDesc').value = rec ? rec.desc : '';
     document.querySelectorAll('#hyForm input.invalid').forEach(i => i.classList.remove('invalid'));
-    renderFormMeta(); renderPreview(); renderCal();
+    renderEvBar(); renderFormMeta(); renderPreview(); renderCal();
+  }
+  function renderEvBar(){
+    const d = $('hDate').value, evs = H.days[d] || [], show = Math.max(evs.length, 1, F.ev + 1);
+    let h = '';
+    for(let i = 0; i < show; i++){
+      const e = evs[i];
+      h += '<button type="button" data-ev="' + i + '" class="' + (i === F.ev ? 'on' : '') + (e ? ' ' + e.type : '') + '">Evento ' + (i+1) + (e ? '' : ' · nuevo') + '</button>';
+    }
+    if(evs.length >= 1 && evs.length < 10 && F.ev < evs.length) h += '<button type="button" data-ev="new" class="add">+ Añadir evento</button>';
+    $('hEvBar').innerHTML = h;
   }
   function renderFormMeta(){
-    const d = $('hDate').value;
-    $('hFormState').textContent = F.editing ? 'editando ' + fmtDay(d) : 'día nuevo';
-    $('hSave').textContent = F.editing ? '⚡ Actualizar día' : '⚡ Guardar día';
+    const d = $('hDate').value, n = (H.days[d] || []).length;
+    $('hFormState').textContent = F.editing ? 'editando ' + fmtDay(d) + (n > 1 ? ' · evento ' + (F.ev+1) + ' de ' + n : '') : (n ? 'nuevo evento · ' + fmtDay(d) : 'día nuevo');
+    $('hSave').textContent = F.editing ? '⚡ Actualizar ' + (n > 1 ? 'evento' : 'día') : (n ? '⚡ Guardar evento' : '⚡ Guardar día');
     $('hDel').style.display = F.editing ? '' : 'none';
+    $('hDel').textContent = delArm === d + '#' + F.ev ? '¿Seguro?' : (n > 1 ? 'Eliminar evento' : 'Eliminar día');
     if(d){
       const mon = addD(d, -wdOf(d)), sun = addD(mon, 6);
       $('hWeekChip').innerHTML = '<b>' + DIAS[wdOf(d)] + '</b> ' + fmtShort(mon) + ' → ' + fmtShort(sun);
@@ -2559,18 +2594,17 @@ window.HYB = (function(){
 
   /* ---------- vista previa viva (EV, stake, si gana / si pierde, flujo Excel) ---------- */
   let lastCopy = '';
-  function dayCopyText(f, row, ev){
+  function dayCopyText(f, row, ev, calc, nEv){
     const L = [];
-    L.push(fmtDayY(f.date) + ' · ' + TNAME[f.type]);
+    L.push(fmtDayY(f.date) + (nEv > 1 ? ' · evento ' + (F.ev+1) + ' de ' + nEv : '') + ' · ' + TNAME[f.type]);
     if(f.type !== 'break'){
       L.push((f.kind === 1 ? 'Simple' : f.kind === 2 ? 'Doble' : f.kind === 3 ? 'Triple' : 'Cuádruple') + ' · cuota ' + (f.odds > 0 ? nfmt(f.odds,2,6) : '—') + ' · stake ' + (f.stake > 0 ? nfmt(f.stake,2,4) + '%' : '—'));
-      if(row && f.stake > 0) L.push('Stake en dinero: ' + money(row.stakeMoney) + ' (sobre ' + money(row.base) + ')');
+      if(row && f.stake > 0) L.push('Stake en dinero: ' + money(row.base * f.stake/100) + ' (sobre ' + money(row.base) + ')');
       if(ev) L.push('EV: ' + decS(ev.ev) + ' (' + pctS(ev.ev*100) + ') · cuota justa ' + nfmt(ev.fair,2,3));
     }
-    if(row && (f.type === 'win' || f.type === 'loss' || f.type === 'break')){
-      const r = f.type === 'break' ? { dayEnd:row.startCap, factor:1, net:0 } : row;
-      L.push('Capital: ' + money(row.startCap) + ' → ' + money(r.dayEnd));
-      L.push('Decimal: ' + decU(r.factor) + ' · neto ' + decS(r.net) + ' · ' + pctS(r.net*100));
+    if(calc){
+      L.push('Capital: ' + money(calc.startCap) + ' → ' + money(calc.dayEnd) + (nEv > 1 ? ' (día completo)' : ''));
+      L.push('Decimal: ' + decU(calc.factor) + ' · neto ' + decS(calc.net) + ' · ' + pctS(calc.net*100));
     }
     if(f.desc) L.push('Motivo: ' + f.desc);
     return L.join('\n');
@@ -2584,7 +2618,9 @@ window.HYB = (function(){
     }
     if(!f.date){ el.innerHTML = '<div class="hy-empty" style="padding:14px 6px">Elige una fecha.</div>'; lastCopy = ''; return; }
     const ch = chain(f.date), row = ch.byDate[f.date];
-    let html = '', ev = null, color = 'var(--teal)';
+    const others = row.evProfits.reduce((a, b, i) => i === F.ev ? a : a + b, 0);   // resto de eventos guardados ese día
+    const nEv = Math.max((H.days[f.date] || []).length, F.ev + 1);
+    let html = '', ev = null, color = 'var(--teal)', calc = null;
     if(f.type === 'break'){
       html += '<h4>Break day · sin riesgo</h4><div class="hy-tiles">' +
         tile('Capital del día', money(row.startCap)) + tile('Decimal', decU(1)) + tile('Neto', pctS(0), decS(0)) + '</div>';
@@ -2594,7 +2630,7 @@ window.HYB = (function(){
       if(okOdds && okStake){
         const sm = row.base * f.stake/100, wp = sm * (f.odds-1);
         const wF = (row.startCap + wp)/row.startCap, lF = (row.startCap - sm)/row.startCap;
-        html += '<h4>Proyección del día · base ' + (H.cfg.base === 'week' ? 'capital de inicio de semana' : 'capital del día') + ' ' + money(row.base) + '</h4><div class="hy-tiles">' +
+        html += '<h4>Proyección del evento · base ' + (H.cfg.base === 'week' ? 'capital de inicio de semana' : 'capital del día') + ' ' + money(row.base) + (nEv > 1 ? ' · todos los eventos del día usan esa misma base' : '') + '</h4><div class="hy-tiles">' +
           tile('Capital del día', money(row.startCap)) +
           tile('Stake en dinero', money(sm), pctU(f.stake) + ' del capital') +
           tile('Si gana (verde)', '+' + money(wp), decU(wF) + ' · ' + pctS((wF-1)*100), 'pos') +
@@ -2607,21 +2643,23 @@ window.HYB = (function(){
         }
         html += '</div>';
         if(f.type === 'win' || f.type === 'loss'){
-          const win = f.type === 'win', fin = row.dayEnd;
+          const win = f.type === 'win', evP = win ? wp : -sm, dayEnd = row.startCap + others + evP, fac = dayEnd/row.startCap, net = fac - 1, evNet = evP/row.startCap;
           color = win ? 'var(--pos)' : 'var(--neg)';
+          calc = { startCap:row.startCap, dayEnd, factor:fac, net };
           html += '<div class="hy-flow" style="--hy-c:' + color + '">' +
-            '<b>' + money(fin) + '</b> ÷ <b>' + money(row.startCap) + '</b> = <b>' + decU(row.factor) + '</b><br>' +
-            decU(row.factor) + ' − 1 = <b>' + decS(row.net) + '</b> → <span class="big">' + pctS(row.net*100) + '</span> neto' +
-            ' · capital final <b>' + money(fin) + '</b></div>';
+            (nEv > 1 ? 'Este evento: <b>' + decS(evNet) + '</b> → <b>' + pctS(evNet*100) + '</b><br><b>Día completo</b> (' + nEv + ' eventos)<br>' : '') +
+            '<b>' + money(dayEnd) + '</b> ÷ <b>' + money(row.startCap) + '</b> = <b>' + decU(fac) + '</b><br>' +
+            decU(fac) + ' − 1 = <b>' + decS(net) + '</b> → <span class="big">' + pctS(net*100) + '</span> neto' +
+            ' · capital final <b>' + money(dayEnd) + '</b></div>';
         } else {
-          html += '<div class="hy-flow" style="--hy-c:var(--violet)">Día <b>pendiente</b>: no mueve el capital hasta que lo marques Verde o Rojo.</div>';
+          html += '<div class="hy-flow" style="--hy-c:var(--violet)">Evento <b>pendiente</b>: no mueve el capital hasta que lo marques Verde o Rojo.</div>';
         }
       } else {
         html += '<div class="hy-empty" style="padding:14px 6px">Escribe <b>cuota total</b> (&gt; 1) y <b>stake %</b> (0–100) para ver la proyección.</div>';
       }
     }
     el.innerHTML = html;
-    lastCopy = dayCopyText(f, row, ev);
+    lastCopy = dayCopyText(f, row, ev, calc, nEv);
   }
   function tile(l, v, s, c){ return '<div class="dt ' + (c || '') + '"><span>' + esc(l) + '</span><b>' + esc(v) + '</b>' + (s ? '<small>' + esc(s) + '</small>' : '') + '</div>'; }
 
@@ -2638,36 +2676,38 @@ window.HYB = (function(){
       if(!(f.stake > 0 && f.stake <= 100)){ toast('El stake debe estar entre 0 y 100 %'); markInvalid('hStake'); return; }
       rec.odds = f.odds; rec.stake = f.stake; rec.prob = f.prob != null && f.prob > 0 && f.prob < 100 ? f.prob : null;
     }
-    const existed = !!H.days[f.date];
+    const arr = H.days[f.date] || [], existed = F.ev < arr.length;
+    if(!existed && arr.length >= 10){ toast('Máximo 10 eventos por día'); return; }
     if(H.cfg.start && f.date < H.cfg.start){ H.cfg.start = f.date; toast('El inicio del seguimiento se movió a ' + fmtDayY(f.date)); }
     if(!H.cfg.start){ H.cfg.start = f.date; }
-    H.days[f.date] = rec;
+    if(existed) arr[F.ev] = rec; else { arr.push(rec); F.ev = arr.length - 1; }
+    H.days[f.date] = arr;
     persist();
     calYm = ymOf(f.date);
     F.editing = true;
     renderAll();
     const row = chain().byDate[f.date];
-    const tail = row && (f.type === 'win' || f.type === 'loss') ? ' · ' + pctS(row.net*100) : '';
-    toast((existed ? 'Día actualizado' : 'Día guardado') + tail);
+    const tail = row && (row.type === 'win' || row.type === 'loss' || row.type === 'even') ? ' · día ' + pctS(row.net*100) : '';
+    toast((existed ? 'Evento actualizado' : (arr.length > 1 ? 'Evento ' + arr.length + ' guardado' : 'Día guardado')) + tail);
   }
-  let delArm = null;
-  function deleteDay(date, btn){
-    if(!H.days[date]) return;
-    if(delArm !== date){
-      delArm = date; if(btn){ btn.classList.add('sure'); btn.textContent = '¿Seguro?'; }
-      setTimeout(() => { if(delArm === date){ delArm = null; renderAll(); } }, 3000); return;
+  function deleteDay(date, idx, btn){
+    const arr = H.days[date]; if(!arr || !arr[idx]) return;
+    const key = date + '#' + idx;
+    if(delArm !== key){
+      delArm = key; renderFormMeta(); renderDays();
+      setTimeout(() => { if(delArm === key){ delArm = null; renderFormMeta(); renderDays(); } }, 3000); return;
     }
-    delArm = null; delete H.days[date]; persist();
-    if(sel === date) fillForm(date); else renderAll();
-    toast('Día eliminado');
+    delArm = null; arr.splice(idx, 1); if(!arr.length) delete H.days[date]; persist();
+    if(sel === date) fillForm(date, Math.min(F.ev, Math.max(0, (H.days[date] || []).length - 1))); else renderAll();
+    renderAll(); toast('Evento eliminado');
   }
-  function resolveDay(date, type){
-    const r = H.days[date]; if(!r || r.type === type) return;
+  function resolveDay(date, idx, type){
+    const r = (H.days[date] || [])[idx]; if(!r || r.type === type) return;
     r.type = type; r.ts = Date.now(); persist();
-    if(sel === date) setSeg(type);
+    if(sel === date && F.ev === idx) setSeg(type);
     renderAll();
     const row = chain().byDate[date];
-    toast((type === 'win' ? 'Verde ' : 'Rojo ') + pctS(row.net*100));
+    toast((type === 'win' ? 'Verde' : 'Rojo') + ' · día ' + pctS(row.net*100));
   }
   function newDay(){
     const ch = chain(); let d = todayISO();
@@ -2703,17 +2743,19 @@ window.HYB = (function(){
     const wmap = wkByStart(ch), today = todayISO();
     let h = DIAS.map(d => '<div class="hy-dow">' + d + '</div>').join('') + '<div class="hy-dow">Corte</div>';
     for(let iso = gs; iso <= ge; iso = addD(iso, 1)){
-      const wd = wdOf(iso), row = ch.ok ? ch.byDate[iso] : null, rec = H.days[iso] || null;
+      const wd = wdOf(iso), row = ch.ok ? ch.byDate[iso] : null, evs = H.days[iso] || [];
       const out = ymOf(iso) !== calYm;
       let c = 'hy-day' + (out ? ' out' : '') + (iso === today ? ' today' : '') + (iso === sel ? ' sel' : '');
       let v = '', title = fmtDayY(iso);
-      if(rec){
-        c += ' ' + rec.type;
-        if(rec.type === 'win' || rec.type === 'loss'){ v = pctS(row.net*100); title += ' · ' + TNAME[rec.type] + ' · ' + decU(row.factor) + ' · ' + decS(row.net) + ' · ' + pctS(row.net*100) + ' · capital ' + money(row.dayEnd); }
-        else if(rec.type === 'break'){ v = 'BREAK'; title += ' · break day'; }
-        else { v = 'PEND.'; title += ' · pendiente · stake ' + nfmt(rec.stake,2,4) + '% · cuota ' + nfmt(rec.odds,2,4); }
+      if(evs.length && row){
+        c += ' ' + row.type;
+        if(row.type === 'win' || row.type === 'loss' || row.type === 'even') v = pctS(row.net*100);
+        else if(row.type === 'break') v = 'BREAK';
+        else v = 'PEND.';
+        title += ' · ' + evs.map((e, i) => '#' + (i+1) + ' ' + TNAME[e.type] + (e.type !== 'break' ? ' ' + nfmt(e.odds,2,4) + ' @ ' + nfmt(e.stake,2,4) + '%' : '')).join(' | ');
+        if(row.type === 'win' || row.type === 'loss' || row.type === 'even') title += ' · día ' + decU(row.factor) + ' · ' + decS(row.net) + ' · ' + pctS(row.net*100) + ' · capital ' + money(row.dayEnd);
       }
-      h += '<button type="button" class="' + c + '" data-date="' + iso + '" title="' + esc(title) + '"><span class="n">' + fromISO(iso).getUTCDate() + '</span><span class="v">' + v + '</span></button>';
+      h += '<button type="button" class="' + c + '" data-date="' + iso + '" title="' + esc(title) + '"><span class="n">' + fromISO(iso).getUTCDate() + '</span>' + (evs.length > 1 ? '<i class="ec">' + evs.length + '</i>' : '') + '<span class="v">' + v + '</span></button>';
       if(wd === 6){
         const w = wmap[addD(iso, -6)];
         if(w){
@@ -2811,17 +2853,21 @@ window.HYB = (function(){
     if(!list.length){ el.innerHTML = '<div class="hy-empty">Todavía no registras días. Usa «Registrar día» o toca una fecha del calendario.</div>'; return; }
     let h = '<table class="dtab"><thead><tr><th>Fecha</th><th>Estado</th><th>Tipo</th><th>Cuota</th><th>Stake</th><th>Stake $</th><th>EV</th><th>Decimal</th><th>Neto</th><th>%</th><th>Capital final</th><th class="txt">Motivo</th><th></th></tr></thead><tbody>';
     list.forEach(k => {
-      const r = H.days[k], row = ch.byDate[k], isB = r.type === 'break', res = r.type === 'win' || r.type === 'loss';
-      const ev = (!isB && r.prob != null && r.odds > 1) ? (r.prob/100*r.odds - 1) : null;
-      const kind = r.kind === 1 ? 'Simple' : r.kind === 2 ? 'Doble' : r.kind === 3 ? 'Triple' : 'Cuádruple';
-      const armed = delArm === k;
-      h += '<tr' + (k === sel ? ' style="background:rgba(232,184,75,.07)"' : '') + '><td>' + fmtDayY(k) + '</td><td><span class="hy-badge ' + r.type + '">' + TNAME[r.type] + '</span></td>' +
-        '<td>' + (isB ? '—' : kind) + '</td><td>' + (isB ? '—' : nfmt(r.odds,2,6)) + '</td><td>' + (isB ? '—' : nfmt(r.stake,2,4) + '%') + '</td><td>' + (isB || !row ? '—' : money(row.stakeMoney)) + '</td>' +
-        '<td class="' + (ev == null ? '' : cls(ev)) + '">' + (ev == null ? '—' : decS(ev) + ' · ' + pctS(ev*100)) + '</td>' +
-        '<td>' + (res ? decU(row.factor) : isB ? decU(1) : '—') + '</td><td class="' + (res ? cls(row.net) : '') + '">' + (res ? decS(row.net) : isB ? decS(0) : '—') + '</td><td class="' + (res ? cls(row.net) : '') + '"><b>' + (res ? pctS(row.net*100) : isB ? pctS(0) : '—') + '</b></td>' +
-        '<td>' + (row ? money(row.endCap) : '—') + '</td><td class="txt">' + (r.desc ? esc(r.desc) : '<span class="dim">—</span>') + '</td><td>' +
-        (r.type === 'pending' ? '<button class="hy-ibtn v" data-res="win" data-date="' + k + '" type="button" title="Marcar verde">✔</button><button class="hy-ibtn r" data-res="loss" data-date="' + k + '" type="button" title="Marcar rojo">✖</button>' : '') +
-        '<button class="hy-ibtn" data-edit="' + k + '" type="button" title="Editar">✎</button><button class="hy-ibtn d' + (armed ? ' sure' : '') + '" data-del="' + k + '" type="button" title="Eliminar">' + (armed ? '¿Seguro?' : '🗑') + '</button></td></tr>';
+      const arr = H.days[k], row = ch.byDate[k];
+      arr.forEach((r, i) => {
+        const isB = r.type === 'break', res = r.type === 'win' || r.type === 'loss', n = arr.length;
+        const ev = (!isB && r.prob != null && r.odds > 1) ? (r.prob/100*r.odds - 1) : null;
+        const kind = r.kind === 1 ? 'Simple' : r.kind === 2 ? 'Doble' : r.kind === 3 ? 'Triple' : 'Cuádruple';
+        const armed = delArm === k + '#' + i;
+        const en = res && row ? row.evProfits[i]/row.startCap : 0, last = i === n - 1;
+        h += '<tr' + (k === sel && i === F.ev ? ' style="background:rgba(232,184,75,.07)"' : '') + '><td>' + fmtDayY(k) + (n > 1 ? ' <span class="hy-badge live">#' + (i+1) + '/' + n + '</span>' : '') + '</td><td><span class="hy-badge ' + r.type + '">' + TNAME[r.type] + '</span></td>' +
+          '<td>' + (isB ? '—' : kind) + '</td><td>' + (isB ? '—' : nfmt(r.odds,2,6)) + '</td><td>' + (isB ? '—' : nfmt(r.stake,2,4) + '%') + '</td><td>' + (isB || !row ? '—' : money(row.base * r.stake/100)) + '</td>' +
+          '<td class="' + (ev == null ? '' : cls(ev)) + '">' + (ev == null ? '—' : decS(ev) + ' · ' + pctS(ev*100)) + '</td>' +
+          '<td>' + (res ? decU(1 + en) : isB ? decU(1) : '—') + '</td><td class="' + (res ? cls(en) : '') + '">' + (res ? decS(en) : isB ? decS(0) : '—') + '</td><td class="' + (res ? cls(en) : '') + '"><b>' + (res ? pctS(en*100) : isB ? pctS(0) : '—') + '</b></td>' +
+          '<td>' + (row ? (last ? money(row.endCap) : '<span class="dim">↳</span>') : '—') + '</td><td class="txt">' + (r.desc ? esc(r.desc) : '<span class="dim">—</span>') + '</td><td>' +
+          (r.type === 'pending' ? '<button class="hy-ibtn v" data-res="win" data-date="' + k + '" data-idx="' + i + '" type="button" title="Marcar verde">✔</button><button class="hy-ibtn r" data-res="loss" data-date="' + k + '" data-idx="' + i + '" type="button" title="Marcar rojo">✖</button>' : '') +
+          '<button class="hy-ibtn" data-edit="' + k + '" data-idx="' + i + '" type="button" title="Editar">✎</button><button class="hy-ibtn d' + (armed ? ' sure' : '') + '" data-del="' + k + '" data-idx="' + i + '" type="button" title="Eliminar">' + (armed ? '¿Seguro?' : '🗑') + '</button></td></tr>';
+      });
     });
     el.innerHTML = h + '</tbody></table>';
   }
@@ -2834,13 +2880,15 @@ window.HYB = (function(){
     }
     const m = ch.months[ymOf(today)], mn = m ? m.endCap/m.startCap - 1 : 0;
     const w = ch.weeks.filter(x => x.start <= today && wSun(x) >= today)[0], wn = w ? w.endCap/w.startCap - 1 : 0;
-    const acc = ch.capNow/H.cfg.capital - 1, rec = H.days[today];
+    const acc = ch.capNow/H.cfg.capital - 1, evsT = H.days[today] || [], rowT = ch.byDate[today];
     let chip, col;
-    if(!rec){ chip = 'HOY · ' + fmtDay(today) + ' · sin registro'; col = 'var(--text-dim)'; }
-    else if(rec.type === 'win'){ col = 'var(--pos)'; chip = 'HOY · VERDE ' + pctS(ch.byDate[today].net*100); }
-    else if(rec.type === 'loss'){ col = 'var(--neg)'; chip = 'HOY · ROJO ' + pctS(ch.byDate[today].net*100); }
-    else if(rec.type === 'break'){ col = 'var(--text-dim)'; chip = 'HOY · BREAK DAY'; }
-    else { col = 'var(--violet)'; chip = 'HOY · PENDIENTE · stake ' + pctU(rec.stake); }
+    const nT = evsT.length, tag = nT > 1 ? ' · ' + nT + ' eventos' : '';
+    if(!nT || !rowT){ chip = 'HOY · ' + fmtDay(today) + ' · sin registro'; col = 'var(--text-dim)'; }
+    else if(rowT.type === 'win'){ col = 'var(--pos)'; chip = 'HOY · VERDE ' + pctS(rowT.net*100) + tag; }
+    else if(rowT.type === 'loss'){ col = 'var(--neg)'; chip = 'HOY · ROJO ' + pctS(rowT.net*100) + tag; }
+    else if(rowT.type === 'even'){ col = 'var(--text-dim)'; chip = 'HOY · NETO 0 ' + pctS(0) + tag; }
+    else if(rowT.type === 'break'){ col = 'var(--text-dim)'; chip = 'HOY · BREAK DAY'; }
+    else { col = 'var(--violet)'; chip = 'HOY · PENDIENTE' + (nT > 1 ? tag : ' · stake ' + pctU(evsT[0].stake)); }
     const c = (n) => 'color:var(--' + (n > 1e-12 ? 'pos' : n < -1e-12 ? 'neg' : 'text-dim') + ')';
     return '<div class="tier-chip" style="--tc:' + col + '"><span class="tier-chip-dot"></span><span class="tier-chip-label">' + esc(chip) + '</span></div>' +
       '<div class="kpi glass"><div class="kpi-label">Capital actual</div><div class="kpi-val">' + money(ch.capNow) + '</div></div>' +
@@ -2909,7 +2957,7 @@ window.HYB = (function(){
     let dots = '';
     pts.forEach((p,i) => {
       if(!p.row || !p.row.rec) return;
-      const t = p.row.type, c = t === 'win' ? 'var(--pos)' : t === 'loss' ? 'var(--neg)' : t === 'break' ? 'var(--text-dim)' : 'var(--violet)';
+      const t = p.row.type, c = t === 'win' ? 'var(--pos)' : t === 'loss' ? 'var(--neg)' : (t === 'break' || t === 'even') ? 'var(--text-dim)' : 'var(--violet)';
       dots += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.cap).toFixed(1) + '" r="' + rad + '" fill="' + c + '" stroke="var(--bg)" stroke-width="1.5"/>';
     });
     wrap.innerHTML = '<svg width="' + W + '" height="' + Ht + '" viewBox="0 0 ' + W + ' ' + Ht + '" style="display:block;overflow:visible">' +
@@ -2930,8 +2978,9 @@ window.HYB = (function(){
       let rowsT = [['Capital', money(p.cap), 'var(--teal)']];
       if(p.row){
         const r0 = p.row, wn = r0.endCap/r0.wkStartCap - 1, mnn = r0.endCap/r0.moStartCap - 1;
-        if(r0.type === 'win' || r0.type === 'loss') rowsT.push(['Día', pctS(r0.net*100), colOf(r0.net)], ['Decimal', decU(r0.factor), 'var(--text-faint)']);
+        if(r0.type === 'win' || r0.type === 'loss' || r0.type === 'even') rowsT.push(['Día', pctS(r0.net*100), colOf(r0.net)], ['Decimal', decU(r0.factor), 'var(--text-faint)']);
         else rowsT.push(['Día', r0.type === 'break' ? 'break day' : r0.type === 'pending' ? 'pendiente' : 'sin registro', 'var(--text-faint)']);
+        if(r0.evs.length > 1) rowsT.push(['Eventos', String(r0.evs.length), 'var(--text-faint)']);
         rowsT.push(['Semana', pctS(wn*100), colOf(wn)], ['Mes', pctS(mnn*100), colOf(mnn)]);
         if(Math.abs(r0.adj) > 1e-9) rowsT.push(['Ajuste cierre', (r0.adj>0?'+':'−') + money(Math.abs(r0.adj)), 'var(--gold)']);
       }
@@ -2941,14 +2990,16 @@ window.HYB = (function(){
     function leave(){ tip.classList.remove('show'); chl.setAttribute('opacity', 0); chd.setAttribute('opacity', 0); }
     ov.addEventListener('pointermove', move); ov.addEventListener('pointerdown', move); ov.addEventListener('pointerleave', leave);
     // estadísticas
-    const res = rows.filter(r => r.rec && (r.type === 'win' || r.type === 'loss'));
-    const w = res.filter(r => r.type === 'win').length, l = res.length - w, b = rows.filter(r => r.type === 'break').length, pnd = rows.filter(r => r.type === 'pending').length;
+    const evl = []; rows.forEach(r => r.evs.forEach(e => { if(e.type === 'win' || e.type === 'loss') evl.push(e.type); }));
+    const res = rows.filter(r => r.type === 'win' || r.type === 'loss' || r.type === 'even');
+    const cnt = t => rows.reduce((a, r) => a + r.evs.filter(e => e.type === t).length, 0);
+    const w = evl.filter(t => t === 'win').length, l = evl.length - w, b = cnt('break'), pnd = cnt('pending');
     let peak = pts[0].cap, dd = 0; pts.forEach(p => { if(p.cap > peak) peak = p.cap; const x = (peak - p.cap)/peak; if(x > dd) dd = x; });
-    let streak = 0, st = ''; for(let i = res.length-1; i >= 0; i--){ if(!st) st = res[i].type; if(res[i].type === st) streak++; else break; }
+    let streak = 0, st = ''; for(let i = evl.length-1; i >= 0; i--){ if(!st) st = evl[i]; if(evl[i] === st) streak++; else break; }
     let best = null, worst = null; res.forEach(r => { if(!best || r.net > best.net) best = r; if(!worst || r.net < worst.net) worst = r; });
     $('hyStats').innerHTML =
       '<span>V <b>' + w + '</b> · R <b>' + l + '</b> · B <b>' + b + '</b>' + (pnd ? ' · P <b>' + pnd + '</b>' : '') + '</span>' +
-      '<span>Acierto <b>' + (res.length ? nfmt(w/res.length*100, 1, 1) + '%' : '—') + '</b></span>' +
+      '<span>Acierto <b>' + (evl.length ? nfmt(w/evl.length*100, 1, 1) + '%' : '—') + '</b></span>' +
       '<span>Racha <b>' + (streak ? streak + (st === 'win' ? ' verde' : ' rojo') : '—') + '</b></span>' +
       '<span>Drawdown máx. <b>' + pctU(dd*100) + '</b></span>' +
       (best ? '<span class="pos">Mejor <b>' + pctS(best.net*100) + '</b></span>' : '') + (worst && worst.net < 0 ? '<span class="neg">Peor <b>' + pctS(worst.net*100) + '</b></span>' : '');
@@ -2964,7 +3015,7 @@ window.HYB = (function(){
     let items = [], note = '';
     if(barMode === 'day'){
       const rows = ch.rows.filter(r => r.rec && r.iso <= ch.activeLast).slice(-30);
-      items = rows.map(r => ({ lbl:fmtShort(r.iso), v:r.net*100, c:r.type, head:fmtDayY(r.iso), extra:[['Decimal', decU(r.factor)], ['Capital', money(r.dayEnd)], ['Estado', TNAME[r.type]]] }));
+      items = rows.map(r => ({ lbl:fmtShort(r.iso), v:r.net*100, c:r.type, head:fmtDayY(r.iso), extra:[['Decimal', decU(r.factor)], ['Capital', money(r.dayEnd)], ['Estado', TNAME[r.type]], ['Eventos', String(r.evs.length)]] }));
       note = 'Últimos 30 días registrados.';
     } else if(barMode === 'week'){
       items = ch.weeks.slice(-12).map(w => { const f = w.endCap/w.startCap; return { lbl:fmtShort(wMon(w)), v:(f-1)*100, c:'w', head:'Semana ' + fmtShort(wMon(w)) + ' → ' + fmtShort(wSun(w)), extra:[['Decimal', decU(f)], ['Capital cierre', money(w.endCap)], ['V·R·B', w.w + '·' + w.l + '·' + w.b]] }; });
@@ -3010,7 +3061,7 @@ window.HYB = (function(){
 
   /* ---------- render general ---------- */
   function renderAll(){
-    renderSettings(false); renderPreview(); renderCal(); renderWeeks(); renderMonths(); renderDays();
+    renderSettings(false); renderEvBar(); renderPreview(); renderCal(); renderWeeks(); renderMonths(); renderDays();
     if(document.getElementById('pane-dias').classList.contains('active')){
       charts(true);
       if(document.querySelector('.tabbtn.active').dataset.tab === 'dias') $('kpiStrip').innerHTML = kpiHTML();
@@ -3057,7 +3108,8 @@ window.HYB = (function(){
     ['hOdds','hStake','hProb','hDesc'].forEach(id => $(id).addEventListener('input', renderPreview));
     $('hSave').addEventListener('click', saveDay);
     $('hNew').addEventListener('click', newDay);
-    $('hDel').addEventListener('click', e => deleteDay($('hDate').value, e.currentTarget));
+    $('hDel').addEventListener('click', e => deleteDay($('hDate').value, F.ev, e.currentTarget));
+    $('hEvBar').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = $('hDate').value, n = (H.days[d] || []).length; fillForm(d, b.dataset.ev === 'new' ? n : +b.dataset.ev); });
     $('hCopy').addEventListener('click', e => doCopy(e.currentTarget, lastCopy));
     $('wCopy').addEventListener('click', e => doCopy(e.currentTarget, weekCopyText()));
     $('mCopy').addEventListener('click', e => doCopy(e.currentTarget, monthsCopyText()));
@@ -3077,9 +3129,9 @@ window.HYB = (function(){
     $('hyTog').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; barMode = b.dataset.m; document.querySelectorAll('#hyTog button').forEach(x => x.classList.toggle('on', x === b)); chartBars(true); });
     $('hyDays').addEventListener('click', e => {
       const b = e.target.closest('button'); if(!b) return;
-      if(b.dataset.edit){ calYm = ymOf(b.dataset.edit); fillForm(b.dataset.edit); $('hyForm').scrollIntoView({ behavior:'smooth', block:'start' }); }
-      else if(b.dataset.res) resolveDay(b.dataset.date, b.dataset.res);
-      else if(b.dataset.del) deleteDay(b.dataset.del, b);
+      if(b.dataset.edit){ calYm = ymOf(b.dataset.edit); fillForm(b.dataset.edit, +b.dataset.idx); $('hyForm').scrollIntoView({ behavior:'smooth', block:'start' }); }
+      else if(b.dataset.res) resolveDay(b.dataset.date, +b.dataset.idx, b.dataset.res);
+      else if(b.dataset.del) deleteDay(b.dataset.del, +b.dataset.idx, b);
     });
     $('dFilter').addEventListener('change', renderDays);
     $('hyMonths').addEventListener('click', e => { const b = e.target.closest('[data-medit]'); if(b){ loadMonthForm(b.dataset.medit); $('mPct').focus(); } });
