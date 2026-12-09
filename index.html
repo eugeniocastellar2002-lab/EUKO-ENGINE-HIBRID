@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -716,6 +717,25 @@
     .hy-seg{ grid-template-columns:1fr 1fr; }
     .hy-legs{ grid-template-columns:1fr 1fr; }
   }
+    /* voucher */
+  body.vou-open{ overflow:hidden; }
+  .vou-modal{ position:fixed; inset:0; z-index:1000; display:none; align-items:center; justify-content:center; padding:14px; background:rgba(3,5,9,.66); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px); }
+  .vou-modal.show{ display:flex; animation:vouFade .25s ease both; }
+  .vou-panel{ position:relative; width:min(560px,100%); max-height:calc(100vh - 28px); max-height:calc(100dvh - 28px); display:flex; flex-direction:column; gap:12px; padding:16px; border-radius:26px; animation:vouRise .45s cubic-bezier(.2,.8,.3,1) both; }
+  .vou-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .vou-ttl{ font-family:var(--font-head); font-weight:700; font-size:16px; }
+  .vou-sub{ font-family:var(--font-mono); font-size:11px; color:var(--text-dim); margin-top:3px; word-break:break-all; }
+  .vou-x{ cursor:pointer; width:32px; height:32px; border-radius:50%; background:rgba(255,255,255,.06); border:1px solid var(--line); color:var(--text-dim); flex-shrink:0; }
+  .vou-x:hover{ color:var(--text); border-color:var(--teal); }
+  .vou-body{ overflow:auto; border-radius:18px; flex:1; min-height:0; background:#06090f; border:1px solid var(--line); -webkit-overflow-scrolling:touch; }
+  .vou-body canvas{ display:block; width:100%; height:auto; }
+  .vou-actions{ display:flex; gap:9px; flex-wrap:wrap; }
+  .vou-actions .btn-calc{ flex:1; min-width:150px; }
+  .btn-calc.vou-alt{ background:linear-gradient(135deg,#7be0cb,#9b8cf8); box-shadow:0 10px 26px -10px rgba(139,124,246,.7); }
+  .vou-note{ font-size:11.5px; color:var(--text-faint); font-family:var(--font-mono); }
+  @keyframes vouFade{ from{ opacity:0; } to{ opacity:1; } }
+  @keyframes vouRise{ from{ opacity:0; transform:translateY(22px) scale(.96); } to{ opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce){ .vou-modal.show, .vou-panel{ animation:none !important; } }
   @media (max-width: 380px){ .hy-set{ grid-template-columns:1fr; } .hy-mform .form-grid{ grid-template-columns:1fr; } }
   @media (prefers-reduced-motion: reduce){ .hy-line, .hy-area{ animation:none !important; stroke-dashoffset:0 !important; } }
 
@@ -1245,6 +1265,7 @@
         <div class="hy-btnrow">
           <button class="btn-calc" id="hSave" type="button">⚡ Guardar día</button>
           <button class="glass-btn" id="hNew" type="button">Nuevo día</button>
+          <button class="glass-btn" id="hVoucher" type="button" title="Voucher descargable (JPG y PDF)">🧾 Voucher</button>
           <button class="copy-btn" id="hCopy" type="button" title="Copiar resumen del día"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2.5"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg><span>COPY</span></button>
           <span class="grow"></span>
           <button class="link-btn" id="hFromComb" type="button">Traer de «Combinada»</button>
@@ -2689,6 +2710,7 @@ window.HYB = (function(){
     const row = chain().byDate[f.date];
     const tail = row && (row.type === 'win' || row.type === 'loss' || row.type === 'even') ? ' · día ' + pctS(row.net*100) : '';
     toast((existed ? 'Evento actualizado' : (arr.length > 1 ? 'Evento ' + arr.length + ' guardado' : 'Día guardado')) + tail);
+    if(rec.type !== 'break') openVoucher(f.date, F.ev);
   }
   function deleteDay(date, idx, btn){
     const arr = H.days[date]; if(!arr || !arr[idx]) return;
@@ -2866,7 +2888,7 @@ window.HYB = (function(){
           '<td>' + (res ? decU(1 + en) : isB ? decU(1) : '—') + '</td><td class="' + (res ? cls(en) : '') + '">' + (res ? decS(en) : isB ? decS(0) : '—') + '</td><td class="' + (res ? cls(en) : '') + '"><b>' + (res ? pctS(en*100) : isB ? pctS(0) : '—') + '</b></td>' +
           '<td>' + (row ? (last ? money(row.endCap) : '<span class="dim">↳</span>') : '—') + '</td><td class="txt">' + (r.desc ? esc(r.desc) : '<span class="dim">—</span>') + '</td><td>' +
           (r.type === 'pending' ? '<button class="hy-ibtn v" data-res="win" data-date="' + k + '" data-idx="' + i + '" type="button" title="Marcar verde">✔</button><button class="hy-ibtn r" data-res="loss" data-date="' + k + '" data-idx="' + i + '" type="button" title="Marcar rojo">✖</button>' : '') +
-          '<button class="hy-ibtn" data-edit="' + k + '" data-idx="' + i + '" type="button" title="Editar">✎</button><button class="hy-ibtn d' + (armed ? ' sure' : '') + '" data-del="' + k + '" data-idx="' + i + '" type="button" title="Eliminar">' + (armed ? '¿Seguro?' : '🗑') + '</button></td></tr>';
+          '<button class="hy-ibtn" data-vou="' + k + '" data-idx="' + i + '" type="button" title="Voucher">🧾</button><button class="hy-ibtn" data-edit="' + k + '" data-idx="' + i + '" type="button" title="Editar">✎</button><button class="hy-ibtn d' + (armed ? ' sure' : '') + '" data-del="' + k + '" data-idx="' + i + '" type="button" title="Eliminar">' + (armed ? '¿Seguro?' : '🗑') + '</button></td></tr>';
       });
     });
     el.innerHTML = h + '</tbody></table>';
@@ -3093,6 +3115,290 @@ window.HYB = (function(){
     return list.slice().reverse().map(x => { const n = monthNet(x); return ymName(x.ym) + ': ' + decU(1+n) + ' · ' + pctS(n*100) + (x.tracked ? ' · cierre ' + money(x.m.endCap) : ' · histórico'); }).join('\n');
   }
 
+
+  /* ================= VOUCHER (JPG + PDF) ================= */
+  function voucherData(date, idx){
+    const evs = H.days[date] || [], rec = evs[idx];
+    if(!rec || !(H.cfg.capital > 0)) return null;
+    const ch = chain(), row = ch.byDate[date]; if(!row) return null;
+    const isB = rec.type === 'break', base = row.base, sm = isB ? 0 : base * rec.stake/100;
+    const p = !isB && rec.prob != null ? rec.prob/100 : null;
+    let ev = null;
+    if(p != null && rec.odds > 1){ const b = rec.odds - 1; ev = { ev:p*rec.odds - 1, fair:1/p, kelly:Math.max(0, (p*b - (1-p))/b) }; }
+    const w = wkByStart(ch)[addD(date, -wdOf(date))], mo = ch.months[ymOf(date)];
+    return {
+      date, idx, n:evs.length, rec, row, isB, base, sm, ev, w, mo,
+      winP:isB ? 0 : sm*(rec.odds-1), evNet:row.evProfits[idx]/row.startCap,
+      wkNet:row.endCap/row.wkStartCap - 1, moNet:row.endCap/row.moStartCap - 1
+    };
+  }
+  function hash32(str){ let h = 2166136261; for(let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function voucherRef(d){ const h = hash32([d.date, d.idx, d.rec.type, d.rec.odds, d.rec.stake].join('|')); return { code:'EUKO-' + d.date.replace(/-/g,'') + '-E' + (d.idx+1) + '-' + h.toString(16).toUpperCase().padStart(8,'0').slice(0,5), seed:h }; }
+
+  function paintVoucher(ctx, d, W, H0, real){
+    const css = getComputedStyle(document.documentElement);
+    const fh = (css.getPropertyValue('--font-head') || "'Space Grotesk', sans-serif").trim();
+    const fb = (css.getPropertyValue('--font-body') || "'Inter', sans-serif").trim();
+    const fm = (css.getPropertyValue('--font-mono') || "'IBM Plex Mono', monospace").trim();
+    const T = { win:'#3ecf8e', loss:'#e36862', pending:'#a78bfa', 'break':'#99a1b5', even:'#99a1b5' };
+    const acc = d.rec.type === 'win' ? T.win : d.rec.type === 'loss' ? T.loss : d.rec.type === 'pending' ? T.pending : T['break'];
+    const TXT = '#e9edf5', DIM = '#8f98ad', FAINT = '#5d6679', TEAL = '#4fd1b5', GOLD = '#e8b84b';
+    const M = 22, P = 30, x0 = M + P, cw = W - 2*M - 2*P, xr = x0 + cw;
+    const ref = voucherRef(d), row = d.row, rec = d.rec;
+    const rr = (x, y, w, h, r) => { ctx.beginPath(); ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r); ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath(); };
+    const ls = v => { if('letterSpacing' in ctx) ctx.letterSpacing = v; };
+    const text = (s, x, y, font, color, align) => { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(String(s), x, y); };
+    const wrap = (s, x, y, maxW, lh, font, color, maxLines) => {
+      ctx.font = font; ctx.fillStyle = color; ctx.textAlign = 'left';
+      const words = String(s).replace(/\s+/g, ' ').split(' '); let line = '', n = 0;
+      for(let i = 0; i < words.length; i++){
+        const t = line ? line + ' ' + words[i] : words[i];
+        if(ctx.measureText(t).width > maxW && line){
+          n++; if(n >= maxLines){ ctx.fillText(line.replace(/\s+$/,'') + '…', x, y); return y + lh; }
+          ctx.fillText(line, x, y); y += lh; line = words[i];
+        } else line = t;
+      }
+      if(line){ ctx.fillText(line, x, y); y += lh; }
+      return y;
+    };
+    // ---- fondo
+    if(real){
+      ctx.fillStyle = '#06090f'; ctx.fillRect(0, 0, W, H0);
+      let g = ctx.createRadialGradient(W*0.1, 0, 10, W*0.1, 0, W*0.9); g.addColorStop(0, 'rgba(79,209,181,.28)'); g.addColorStop(1, 'rgba(79,209,181,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H0);
+      g = ctx.createRadialGradient(W*0.95, H0*0.55, 10, W*0.95, H0*0.55, W*0.8); g.addColorStop(0, 'rgba(139,124,246,.26)'); g.addColorStop(1, 'rgba(139,124,246,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H0);
+      g = ctx.createRadialGradient(W*0.3, H0, 10, W*0.3, H0, W*0.8); g.addColorStop(0, 'rgba(232,184,75,.16)'); g.addColorStop(1, 'rgba(232,184,75,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H0);
+      // tarjeta de vidrio
+      rr(M, M, W - 2*M, H0 - 2*M, 28);
+      g = ctx.createLinearGradient(M, M, W - M, H0 - M); g.addColorStop(0, '#1a2336'); g.addColorStop(.55, '#0f1522'); g.addColorStop(1, '#131a2a');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.save(); rr(M, M, W - 2*M, H0 - 2*M, 28); ctx.clip();
+      g = ctx.createLinearGradient(0, M, 0, M + 190); g.addColorStop(0, 'rgba(255,255,255,.13)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(M, M, W - 2*M, 190);
+      g = ctx.createRadialGradient(W - M - 40, M + 60, 4, W - M - 40, M + 60, 230); g.addColorStop(0, acc + '40'); g.addColorStop(1, acc + '00'); ctx.fillStyle = g; ctx.fillRect(M, M, W - 2*M, 330);
+      ctx.restore();
+      rr(M + .5, M + .5, W - 2*M - 1, H0 - 2*M - 1, 28); ctx.lineWidth = 1.2;
+      g = ctx.createLinearGradient(M, M, W - M, H0 - M); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(.3, 'rgba(255,255,255,.10)'); g.addColorStop(.7, 'rgba(255,255,255,.08)'); g.addColorStop(1, 'rgba(255,255,255,.35)');
+      ctx.strokeStyle = g; ctx.stroke();
+    }
+    let y = M + P;
+    // ---- cabecera: logo + marca + sello
+    const logo = document.querySelector('.logo-chip img');
+    if(real && logo && logo.complete && logo.naturalWidth){ ctx.save(); rr(x0, y, 56, 56, 15); ctx.clip(); ctx.fillStyle = '#0b0f17'; ctx.fillRect(x0, y, 56, 56); ctx.drawImage(logo, x0, y, 56, 56); ctx.restore(); rr(x0, y, 56, 56, 15); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.stroke(); }
+    text('EUKO SPORT TRADE', x0 + 70, y + 24, '700 21px ' + fh, TXT);
+    ls('1.6px'); text('COMPROBANTE · SISTEMA HÍBRIDO', x0 + 70, y + 44, '500 10px ' + fm, DIM); ls('0px');
+    if(real){
+      const label = ({ win:'VERDE ✔', loss:'ROJO ✖', pending:'PENDIENTE', 'break':'BREAK DAY' })[rec.type] || 'REGISTRO';
+      ctx.save(); ctx.translate(xr - 62, y + 30); ctx.rotate(-0.09);
+      ctx.font = '700 15px ' + fh; const tw = ctx.measureText(label).width + 34;
+      rr(-tw/2, -17, tw, 34, 10); ctx.fillStyle = acc + '22'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = acc; ctx.stroke();
+      ls('1.5px'); text(label, 0, 6, '700 15px ' + fh, acc, 'center'); ls('0px'); ctx.restore();
+    }
+    y += 56 + 26;
+    const sep = (yy) => {
+      if(!real) return;
+      ctx.save(); ctx.setLineDash([5, 6]); ctx.strokeStyle = 'rgba(255,255,255,.20)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(M + 16, yy); ctx.lineTo(W - M - 16, yy); ctx.stroke(); ctx.restore();
+      ctx.fillStyle = '#06090f'; ctx.beginPath(); ctx.arc(M, yy, 11, 0, 7); ctx.fill(); ctx.beginPath(); ctx.arc(W - M, yy, 11, 0, 7); ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(255,255,255,.16)'; ctx.beginPath(); ctx.arc(M, yy, 11, -Math.PI/2, Math.PI/2); ctx.stroke(); ctx.beginPath(); ctx.arc(W - M, yy, 11, Math.PI/2, Math.PI*1.5); ctx.stroke();
+    };
+    sep(y); y += 30;
+    // ---- título
+    const kindName = rec.kind === 1 ? 'SIMPLE' : rec.kind === 2 ? 'DOBLE' : rec.kind === 3 ? 'TRIPLE' : 'CUÁDRUPLE';
+    if(d.isB){
+      text('BREAK DAY', x0, y + 14, '700 28px ' + fh, TXT);
+    } else {
+      text('COMBINADA ' + kindName, x0, y + 14, '700 28px ' + fh, TXT);
+    }
+    ls('1px'); text('REF', xr, y - 6, '500 9.5px ' + fm, FAINT, 'right'); text(ref.code, xr, y + 10, '600 12px ' + fm, TEAL, 'right'); ls('0px');
+    y += 36;
+    const mon = addD(d.date, -wdOf(d.date));
+    text(fmtDayY(d.date) + (d.n > 1 ? '  ·  evento ' + (d.idx+1) + ' de ' + d.n : ''), x0, y, '500 13px ' + fm, DIM);
+    text('Semana ' + fmtShort(mon) + ' → ' + fmtShort(addD(mon, 6)), x0, y + 20, '500 11.5px ' + fm, FAINT);
+    y += 40;
+    sep(y); y += 30;
+    // ---- helpers de bloque
+    const section = (title) => { ls('2.4px'); text(title, x0, y, '700 10.5px ' + fm, TEAL); ls('0px'); y += 10; };
+    const kv = (k, v, color, big) => {
+      y += big ? 28 : 24;
+      text(k, x0, y, '400 12.5px ' + fb, DIM);
+      text(v, xr, y, (big ? '700 17px ' : '600 13.5px ') + fm, color || TXT, 'right');
+    };
+    // ---- selección
+    if(!d.isB){
+      section('SELECCIÓN');
+      kv('Tipo', kindName.charAt(0) + kindName.slice(1).toLowerCase());
+      if(rec.legs && rec.legs.length > 1) kv('Cuotas por pata', rec.legs.map(v => nfmt(v, 2, 4)).join('  ×  '));
+      kv('Cuota total', nfmt(rec.odds, 2, 6), GOLD, true);
+      kv('Stake', nfmt(rec.stake, 2, 4) + '% del capital');
+      kv('Stake en dinero', money(d.sm));
+      kv('Capital base', money(d.base));
+      y += 26; sep(y); y += 30;
+      // ---- análisis
+      section('ANÁLISIS');
+      if(d.ev){
+        kv('Probabilidad real estimada', pctU(rec.prob));
+        kv('Cuota justa', nfmt(d.ev.fair, 2, 3));
+        kv('EV', decS(d.ev.ev) + '   ' + pctS(d.ev.ev*100), d.ev.ev >= 0 ? T.win : T.loss, true);
+        kv('Kelly completo', pctU(d.ev.kelly*100));
+      } else kv('EV', 'sin probabilidad estimada', DIM);
+      y += 26; sep(y); y += 30;
+    }
+    // ---- resultado
+    section('RESULTADO');
+    y += 14;
+    const resolved = rec.type === 'win' || rec.type === 'loss';
+    let boxH;
+    if(resolved || d.isB){
+      const lines = d.isB ? 3 : (d.n > 1 ? 5 : 4);
+      boxH = 116 + lines * 22;
+      if(real){
+        rr(x0, y, cw, boxH, 18); ctx.fillStyle = acc + '1c'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = acc + '88'; ctx.stroke();
+      }
+      const net = d.isB ? 0 : row.net;
+      text(pctS(net*100), x0 + cw/2, y + 52, '700 44px ' + fm, acc, 'center');
+      ls('2px'); text('NETO DEL DÍA', x0 + cw/2, y + 74, '600 10.5px ' + fm, DIM, 'center'); ls('0px');
+      let ly = y + 96;
+      const line = (a, b) => { ly += 22; text(a, x0 + 20, ly, '400 12px ' + fb, DIM); text(b, x0 + cw - 20, ly, '600 12.5px ' + fm, TXT, 'right'); };
+      if(d.isB){
+        line('Capital del día', money(row.startCap)); line('Decimal', decU(1)); line('Neto', decS(0) + '  ·  ' + pctS(0));
+      } else {
+        if(d.n > 1) line('Este evento', decS(d.evNet) + '  ·  ' + pctS(d.evNet*100));
+        line('Capital inicial → final', money(row.startCap) + ' → ' + money(row.dayEnd));
+        line(money(row.dayEnd) + ' ÷ ' + money(row.startCap), '= ' + decU(row.factor));
+        line(decU(row.factor) + ' − 1', '= ' + decS(row.net));
+        line('Porcentaje', pctS(row.net*100));
+      }
+      y += boxH;
+    } else {
+      boxH = 150;
+      if(real){ rr(x0, y, cw, boxH, 18); ctx.fillStyle = acc + '1c'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = acc + '88'; ctx.setLineDash([6, 5]); ctx.stroke(); ctx.setLineDash([]); }
+      text('PENDIENTE', x0 + cw/2, y + 46, '700 30px ' + fh, acc, 'center');
+      const wF = (row.startCap + d.winP)/row.startCap, lF = (row.startCap - d.sm)/row.startCap;
+      text('Si gana', x0 + 20, y + 90, '400 12px ' + fb, DIM); text('+' + money(d.winP) + '  ·  ' + pctS((wF-1)*100), x0 + cw - 20, y + 90, '600 12.5px ' + fm, T.win, 'right');
+      text('Si pierde', x0 + 20, y + 116, '400 12px ' + fb, DIM); text('−' + money(d.sm) + '  ·  ' + pctS((lF-1)*100), x0 + cw - 20, y + 116, '600 12.5px ' + fm, T.loss, 'right');
+      y += boxH;
+    }
+    y += 26;
+    // ---- motivo
+    if(rec.desc){
+      sep(y); y += 30; section('MOTIVO'); y += 22;
+      y = wrap(rec.desc, x0, y, cw, 19, 'italic 400 13px ' + fb, TXT, 7);
+      y += 4;
+    }
+    // ---- contexto
+    sep(y); y += 30; section('CONTEXTO DEL SISTEMA');
+    kv('Capital al cierre del día', money(row.endCap), TXT, true);
+    kv('Semana (de ' + money(row.wkStartCap) + ')', pctS(d.wkNet*100), d.wkNet >= 0 ? T.win : T.loss);
+    kv('Mes (de ' + money(row.moStartCap) + ')', pctS(d.moNet*100), d.moNet >= 0 ? T.win : T.loss);
+    y += 30; sep(y); y += 30;
+    // ---- código de barras decorativo
+    if(real){
+      let s = ref.seed || 1; const rnd = () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; };
+      let bx = x0; ctx.fillStyle = 'rgba(233,237,245,.88)';
+      while(bx < xr - 4){ const w = 1 + Math.floor(rnd()*3), gap = 1 + Math.floor(rnd()*3); if(bx + w > xr) break; ctx.fillRect(bx, y, w, 40); bx += w + gap; }
+    }
+    y += 40 + 18;
+    ls('2px'); text(ref.code, x0 + cw/2, y, '600 12px ' + fm, DIM, 'center'); ls('0px'); y += 22;
+    const now = new Date();
+    text('Generado ' + pad(now.getDate()) + '/' + pad(now.getMonth()+1) + '/' + now.getFullYear() + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '  ·  EUKO Sport Trade', x0 + cw/2, y, '400 10px ' + fm, FAINT, 'center'); y += 16;
+    text('Documento informativo de seguimiento personal; no es un comprobante de casa de apuestas.', x0 + cw/2, y, '400 9.5px ' + fb, FAINT, 'center'); y += 12;
+    return y + P + M - 6;
+  }
+
+  function buildVoucherCanvas(d){
+    const W = 600, S = 2.4;
+    const scratch = document.createElement('canvas').getContext('2d');
+    const h = Math.ceil(paintVoucher(scratch, d, W, 0, false));
+    const c = document.createElement('canvas'); c.width = Math.round(W*S); c.height = Math.round(h*S);
+    const ctx = c.getContext('2d'); ctx.scale(S, S);
+    paintVoucher(ctx, d, W, h, true);
+    return c;
+  }
+  const canvasBlob = (c, type, q) => new Promise(res => c.toBlob(res, type, q));
+
+  /* PDF mínimo con la imagen JPEG incrustada (sin librerías) */
+  function pdfFromJpeg(jpgBytes, pxW, pxH){
+    const enc = new TextEncoder(), pw = 420, ph = Math.round(pw * pxH / pxW);
+    const parts = [], offs = []; let len = 0;
+    const push = b => { const u = typeof b === 'string' ? enc.encode(b) : b; parts.push(u); len += u.length; };
+    push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+    const obj = (n, body) => { offs[n] = len; push(n + ' 0 obj\n'); if(Array.isArray(body)) body.forEach(push); else push(body); push('\nendobj\n'); };
+    obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+    obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+    obj(3, '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pw + ' ' + ph + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>');
+    obj(4, ['<< /Type /XObject /Subtype /Image /Width ' + pxW + ' /Height ' + pxH + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpgBytes.length + ' >>\nstream\n', jpgBytes, '\nendstream']);
+    const content = 'q ' + pw + ' 0 0 ' + ph + ' 0 0 cm /Im0 Do Q';
+    obj(5, '<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream');
+    obj(6, '<< /Title (EUKO Sport Trade - Voucher) /Producer (EUKO Sport Trade) >>');
+    const xr0 = len; let x = 'xref\n0 7\n0000000000 65535 f \n';
+    for(let i = 1; i <= 6; i++) x += String(offs[i]).padStart(10, '0') + ' 00000 n \n';
+    push(x + 'trailer\n<< /Size 7 /Root 1 0 R /Info 6 0 R >>\nstartxref\n' + xr0 + '\n%%EOF');
+    const out = new Uint8Array(len); let p = 0; parts.forEach(u => { out.set(u, p); p += u.length; });
+    return new Blob([out], { type:'application/pdf' });
+  }
+
+  /* ---------- ventana del voucher ---------- */
+  let vouState = null;
+  function vouEl(){
+    let m = document.getElementById('vouModal');
+    if(m) return m;
+    m = document.createElement('div'); m.id = 'vouModal'; m.className = 'vou-modal'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true');
+    m.innerHTML = '<div class="vou-panel glass"><div class="vou-head"><div><div class="vou-ttl">Voucher listo</div><div class="vou-sub" id="vouSub"></div></div><button type="button" class="vou-x" id="vouX" aria-label="Cerrar">✕</button></div>' +
+      '<div class="vou-body"><canvas id="vouCanvas"></canvas></div>' +
+      '<div class="vou-actions"><button type="button" class="btn-calc" id="vouJpg" disabled>⬇ Descargar JPG</button><button type="button" class="btn-calc vou-alt" id="vouPdf" disabled>⬇ Descargar PDF</button><button type="button" class="glass-btn" id="vouClose">Cerrar</button></div>' +
+      '<div class="vou-note" id="vouNote"></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', e => { if(e.target === m) closeVoucher(); });
+    $('vouX').addEventListener('click', closeVoucher); $('vouClose').addEventListener('click', closeVoucher);
+    document.addEventListener('keydown', e => { if(e.key === 'Escape' && m.classList.contains('show')) closeVoucher(); });
+    $('vouJpg').addEventListener('click', () => vouSave('jpg'));
+    $('vouPdf').addEventListener('click', () => vouSave('pdf'));
+    return m;
+  }
+  function closeVoucher(){ const m = document.getElementById('vouModal'); if(m){ m.classList.remove('show'); document.body.classList.remove('vou-open'); } vouState = null; }
+  let dlCap, dlTried = false;
+  async function getDl(){
+    if(dlTried) return dlCap; dlTried = true;
+    try{ dlCap = (window.claude && claude.use) ? await claude.use('downloads') : null; }catch(e){ dlCap = null; }
+    return dlCap || null;
+  }
+  async function vouSave(kind){
+    if(!vouState || !vouState.ready) return;
+    const blob = kind === 'jpg' ? vouState.jpg : vouState.pdf, name = vouState.base + '.' + kind;
+    const dl = dlCap || null;     // ya resuelto al abrir (así el guardado ocurre dentro del clic)
+    if(dl){
+      try{ await dl.save({ filename:name, data:blob }); toast(kind.toUpperCase() + ' guardado'); return; }
+      catch(e){
+        const c = e && e.code;
+        if(c === 'declined') return;
+        if(c && ['unavailable','not_granted','capability_disabled','capability_removed','host_unavailable'].indexOf(c) < 0){ toast('No se pudo guardar (' + c + ')'); return; }
+      }
+    }
+    try{
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); toast('Descarga iniciada');
+    }catch(e){ toast('No se pudo descargar'); }
+  }
+  async function openVoucher(date, idx){
+    const d = voucherData(date, idx);
+    if(!d){ toast('No hay datos para el voucher'); return; }
+    const m = vouEl(); m.classList.add('show'); document.body.classList.add('vou-open');
+    const ref = voucherRef(d);
+    $('vouSub').textContent = ref.code + ' · ' + fmtDayY(date) + (d.n > 1 ? ' · evento ' + (idx+1) + '/' + d.n : '');
+    $('vouJpg').disabled = true; $('vouPdf').disabled = true; $('vouNote').textContent = 'Generando…';
+    const st = vouState = { ready:false, base:'EUKO-voucher-' + date + '-E' + (idx+1) };
+    try{ if(document.fonts && document.fonts.ready) await document.fonts.ready; }catch(e){}
+    await getDl();
+    const c = buildVoucherCanvas(d);
+    if(vouState !== st) return;
+    const pv = $('vouCanvas'); pv.width = c.width; pv.height = c.height; pv.getContext('2d').drawImage(c, 0, 0);
+    const jpg = await canvasBlob(c, 'image/jpeg', 0.93);
+    if(vouState !== st) return;
+    if(!jpg){ $('vouNote').textContent = 'No se pudo generar la imagen en este navegador.'; return; }
+    const bytes = new Uint8Array(await jpg.arrayBuffer());
+    st.jpg = jpg; st.pdf = pdfFromJpeg(bytes, c.width, c.height); st.ready = true;
+    $('vouJpg').disabled = false; $('vouPdf').disabled = false;
+    $('vouNote').textContent = 'JPG para compartir como imagen · PDF para guardar o imprimir.';
+  }
+
   /* ---------- respaldo ---------- */
   function exportJSON(){ return JSON.stringify({ app:'EUKO Sport Trade · Híbrido', exported:new Date().toISOString(), data:H }, null, 1); }
   let wipeArm = false, impArm = false;
@@ -3111,6 +3417,7 @@ window.HYB = (function(){
     $('hDel').addEventListener('click', e => deleteDay($('hDate').value, F.ev, e.currentTarget));
     $('hEvBar').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; const d = $('hDate').value, n = (H.days[d] || []).length; fillForm(d, b.dataset.ev === 'new' ? n : +b.dataset.ev); });
     $('hCopy').addEventListener('click', e => doCopy(e.currentTarget, lastCopy));
+    $('hVoucher').addEventListener('click', () => { const d = $('hDate').value; if(!F.editing || !(H.days[d] || [])[F.ev]){ toast('Guarda primero el evento para generar su voucher'); return; } openVoucher(d, F.ev); });
     $('wCopy').addEventListener('click', e => doCopy(e.currentTarget, weekCopyText()));
     $('mCopy').addEventListener('click', e => doCopy(e.currentTarget, monthsCopyText()));
     $('hFromComb').addEventListener('click', () => {
@@ -3131,6 +3438,7 @@ window.HYB = (function(){
       const b = e.target.closest('button'); if(!b) return;
       if(b.dataset.edit){ calYm = ymOf(b.dataset.edit); fillForm(b.dataset.edit, +b.dataset.idx); $('hyForm').scrollIntoView({ behavior:'smooth', block:'start' }); }
       else if(b.dataset.res) resolveDay(b.dataset.date, +b.dataset.idx, b.dataset.res);
+      else if(b.dataset.vou) openVoucher(b.dataset.vou, +b.dataset.idx);
       else if(b.dataset.del) deleteDay(b.dataset.del, +b.dataset.idx, b);
     });
     $('dFilter').addEventListener('change', renderDays);
@@ -3168,10 +3476,11 @@ window.HYB = (function(){
   loadMonthForm(ymAdd(todayISO().slice(0,7), -1));
 
   return {
-    kpiHTML, charts, onShow, renderAll,
+    kpiHTML, charts, onShow, renderAll, voucher:openVoucher,
     _debug:{ chain, get state(){ return H; }, set state(v){ H = sanitize(v); } }
   };
 })();
 </script>
 </body>
 </html>
+</body></html>
