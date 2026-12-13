@@ -2085,8 +2085,13 @@ function buildTipsIndividual(c){
   const outRange = side0 === 'over' ? line0 >= maxIn : line0 <= minIn;
 
   // nivel principal (se rebaja si hay señales de poca confianza)
-  let idx = levelIndex(evPct);
+  // el EV pone el tope del consejo principal:
+  //  > 15%: descarte · 10% a 15%: máximo "Buena" · 3% a 10%: puede llegar a "Excelente" si todo lo demás está bien
+  const baseIdx = evPct > 15 ? 4 : evPct >= 10 ? 1 : evPct >= 3 ? 0 : levelIndex(evPct);
+  let idx = baseIdx;
   const notes = [];
+  if(evPct > 15) notes.push('EV por encima de 15%: señal roja, el consejo se limita a descarte aunque lo demás se vea bien.');
+  else if(evPct >= 10) notes.push('El EV está sobre la zona óptima (10% a 15%): aunque todo lo demás esté bien, el máximo es «Buena opción».');
   if(idx <= 2){
     const why = [];
     if(signDiff) why.push('Poisson y Normal no coinciden ni en el signo del EV');
@@ -2155,7 +2160,13 @@ function buildTipsIndividual(c){
   // 11. muestra
   tips.push({t:'info', h:'Tamaño de muestra.', b:'Estos parámetros suelen venir de pocas observaciones. Trátalos como estimación, no como hecho, y revisa el modelo cuando llegue información nueva.'});
 
-  tipsIndividual.innerHTML = tipsHTML(idx, notes, tips);
+  // "Excelente" (o "Buena" con EV naranja) solo si no hay señales de cautela en los demás consejos
+  if(idx === baseIdx && evPct >= 3 && evPct <= 15){
+    const cautions = tips.filter(x => x.t === 'warn').map(x => x.h.replace(/\.$/, ''));
+    if(cautions.length){ idx = Math.min(4, idx + 1); notes.push('Bajó un nivel por señales de cautela: ' + cautions.join(', ') + '.'); }
+  }
+  const lv = evPct > 15 ? LEVELS.map((l, i) => i === 4 ? Object.assign({}, l, { t:'El EV pasa de 15%: es la señal roja del modelo. Casi siempre significa que la probabilidad está exagerada o que la muestra es pobre; se puede descartar el cálculo con fuerza.' }) : l) : LEVELS;
+  tipsIndividual.innerHTML = tipsHTML(idx, notes, tips, lv);
   return idx;
 }
 
