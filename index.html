@@ -395,6 +395,10 @@
   :root[data-mode="light"] .tip{ background: rgba(255,255,255,0.4); }
   .tip.pos{ --tipc: var(--pos); } .tip.neg{ --tipc: var(--neg); } .tip.warn{ --tipc: var(--warn); } .tip.info{ --tipc: var(--teal); }
   .tip b{ color:var(--text); }
+  .tip.bad{ --tipc: var(--bad); } .tip.dim{ --tipc: var(--text-dim); }
+  .tip.zone{ grid-column:1 / -1; order:-1; padding:14px 16px; font-size:13.5px; border-width:1.5px; border-color: color-mix(in srgb, var(--tipc) 60%, transparent); background: color-mix(in srgb, var(--tipc) 12%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--tipc) 10%, transparent); }
+  .tip.zone b{ display:block; color:var(--tipc); font-family:var(--font-head); font-size:14.5px; letter-spacing:.02em; margin-bottom:4px; }
+  .tip.zone .zone-scale{ display:block; margin-top:6px; font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint); }
 
   /* ---------- Consejo principal ---------- */
   .verdict-main{
@@ -1618,7 +1622,7 @@ function renderKpiStrip(tab){
       return;
     }
     el.innerHTML = `
-      ${tierChipHTML(d.tierIdx, LEVELS_IND)}
+      ${tierChipHTML(d.tierIdx)}
       <div class="kpi glass"><div class="kpi-label">Modelo elegido</div><div class="kpi-val" style="color:var(--violet)">${d.choice}</div></div>
       <div class="kpi glass"><div class="kpi-label">Probabilidad final</div><div class="kpi-val">${d.pfPct}</div></div>
       <div class="kpi glass"><div class="kpi-label">Cuota justa</div><div class="kpi-val">${d.qf}</div></div>
@@ -1854,22 +1858,6 @@ const LEVELS = [
   { label:'OPCIÓN MALA',      c:'var(--bad)',    t:'La cuota no compensa el riesgo. A largo plazo pierdes dinero aquí: busca otra línea u otra cuota.' },
   { label:'OPCIÓN DESCARTE',  c:'var(--neg)',    t:'El precio va claramente en contra tuya. No entres en esta apuesta.' }
 ];
-/* Zonas de EV del análisis individual (de menor a mayor EV) */
-const LEVELS_IND = [
-  { label:'ZONA DESCARTADA · EV ≤ 0%',        c:'var(--text-dim)', t:'El EV es cero o negativo: la cuota no paga lo que el modelo estima. Zona descartada, no entres.' },
-  { label:'ZONA PARA ANALIZAR · EV 0% a 3%',  c:'var(--teal)',     t:'Hay una ventaja muy pequeña. No se descarta, pero hay que analizarla con calma con los demás cálculos (margen, colchón, sesgo, acuerdo entre modelos) antes de decidir.' },
-  { label:'ZONA ÓPTIMA · EV 3% a 10%',        c:'var(--pos)',      t:'Es la zona ideal: ventaja clara y todavía creíble. Confirma con margen, colchón y sesgo, y apuesta con un stake medido.' },
-  { label:'EV ALTO · EVALUAR · 10% a 15%',    c:'var(--bad)',      t:'Un EV tan alto no se descarta y puede ser una buena opción, pero hay que evaluarlo con lupa: revisa margen, colchón, sesgo y si los dos modelos coinciden antes de entrar.' },
-  { label:'EV > 15% · DESCARTAR',             c:'var(--neg)',      t:'Un EV por encima de 15% es señal roja: casi siempre indica que el modelo exagera la probabilidad o que la muestra es pobre. Se puede descartar con fuerza.' }
-];
-const SCALE_IND = '<span>≤ 0%</span><span>0–3%</span><span>3–10%</span><span>10–15%</span><span>&gt; 15%</span>';
-function levelIndexInd(evPct){
-  if(evPct > 15)  return 4;   // rojo: descartar
-  if(evPct >= 10) return 3;   // naranja: evaluar
-  if(evPct >= 3)  return 2;   // óptima
-  if(evPct > 0)   return 1;   // analizar
-  return 0;                   // descartada
-}
 function levelIndex(evPct){
   if(evPct > 10)  return 0;   // excelente: > 10%
   if(evPct >= 3)  return 1;   // buena: 3% a 10%
@@ -2097,25 +2085,33 @@ function buildTipsIndividual(c){
   const outRange = side0 === 'over' ? line0 >= maxIn : line0 <= minIn;
 
   // nivel principal (se rebaja si hay señales de poca confianza)
-  let idx = levelIndexInd(evPct);
+  let idx = levelIndex(evPct);
   const notes = [];
-  if(idx >= 1 && idx <= 3){
+  if(idx <= 2){
     const why = [];
     if(signDiff) why.push('Poisson y Normal no coinciden ni en el signo del EV');
     else if(gapPts > 15) why.push(`Poisson y Normal difieren ${gapPts.toFixed(0)} puntos de probabilidad`);
     if(outRange) why.push('la línea queda fuera del rango observado en tu muestra');
-    if(why.length){ idx = idx === 1 ? 0 : 1; notes.push('Rebajada un nivel: ' + why.join(' y ') + '.'); }
+    if(why.length){ idx = Math.min(4, idx + 1); notes.push('Rebajada un nivel: ' + why.join(' y ') + '.'); }
   }
 
   const tips = [];
 
   // 1. value
-  if(evPct > 15) tips.push({t:'neg', h:'EV demasiado alto: señal roja.', b:`EV de ${fmtPct1(evPct)}. Por encima de 15% es casi siempre un modelo que exagera la probabilidad o una muestra pobre: se puede descartar con fuerza. Revisa los datos antes de confiar en este número.`});
-  else if(evPct >= 10) tips.push({t:'warn', h:'EV alto: a evaluar.', b:`EV de ${fmtPct1(evPct)} (zona naranja, 10% a 15%). No se descarta y puede ser buena opción, pero evalúala con margen, colchón, sesgo y acuerdo entre modelos antes de entrar.`});
-  else if(evPct >= 3) tips.push({t:'pos', h:'Zona óptima.', b:`EV de ${fmtPct1(evPct)} (3% a 10%): por cada 100 apostados esperas ganar ${evPct.toFixed(1)} en promedio. La cuota justa (${fairOdds(pf0)}) está por debajo de la ofrecida (${q.toFixed(2)}).`});
-  else if(evPct > 0) tips.push({t:'warn', h:'Zona para analizar.', b:`EV de ${fmtPct1(evPct)} (0% a 3%): ventaja pequeña. No se descarta, pero analiza con calma margen, colchón, sesgo y forma reciente antes de entrar.`});
-  else tips.push({t:'neg', h:'Zona descartada.', b:`EV de ${fmtPct1(evPct)} (0% o menos): por cada 100 apostados esperas perder ${Math.abs(evPct).toFixed(1)}. La cuota no compensa la probabilidad estimada.`});
-  tips.push({t:'info', h:'Zonas de EV para calibrar.', b:'≤ 0%: descartada · 0% a 3%: analizar · 3% a 10%: óptima · 10% a 15%: evaluar con lupa (naranja) · > 15%: señal roja, descartar. Si tus apuestas caen seguido por encima de 15%, el modelo probablemente está sobreestimando.'});
+  if(evPct >= 3) tips.push({t:'pos', h:'Value claro.', b:`EV de ${fmtPct1(evPct)}: por cada 100 apostados esperas ganar ${evPct.toFixed(1)} en promedio. La cuota justa (${fairOdds(pf0)}) está bien por debajo de la ofrecida (${q.toFixed(2)}).`});
+  else if(evPct >= 0) tips.push({t:'warn', h:'Value marginal.', b:`EV de ${fmtPct1(evPct)}: positivo pero ajustado. Cruza con otro criterio (forma reciente, lesiones, contexto) antes de entrar.`});
+  else tips.push({t:'neg', h:'Sin value.', b:`EV de ${fmtPct1(evPct)}: por cada 100 apostados esperas perder ${Math.abs(evPct).toFixed(1)}. La cuota no compensa la probabilidad estimada.`});
+
+  // zona de EV: señal fuerte para calibrar el modelo (descartar o no el cálculo)
+  {
+    let zt, zh, zb;
+    if(evPct > 15){ zt = 'neg'; zh = 'ZONA ROJA · EV mayor a 15%'; zb = `EV de ${fmtPct1(evPct)}. Por encima de 15% es señal roja: casi siempre el modelo exagera la probabilidad o la muestra es pobre. Se puede descartar el cálculo con fuerza.`; }
+    else if(evPct >= 10){ zt = 'bad'; zh = 'ZONA NARANJA · EV de 10% a 15%'; zb = `EV de ${fmtPct1(evPct)}. No se descarta y puede ser buena opción, pero se mira y se evalúa con los demás cálculos (margen, colchón, sesgo).`; }
+    else if(evPct >= 3){ zt = 'pos'; zh = 'ZONA ÓPTIMA · EV de 3% a 10%'; zb = `EV de ${fmtPct1(evPct)}. Es la zona ideal para este modelo: ventaja clara y todavía creíble.`; }
+    else if(evPct > 0){ zt = 'info'; zh = 'ZONA PARA ANALIZAR · EV de 0% a 3%'; zb = `EV de ${fmtPct1(evPct)}. Ventaja muy pequeña: se analiza con calma con los demás cálculos antes de decidir.`; }
+    else { zt = 'dim'; zh = 'ZONA DESCARTADA · EV de 0% o menos'; zb = `EV de ${fmtPct1(evPct)}. Cero o negativo: el cálculo se descarta.`; }
+    tips.push({ t: zt + ' zone', h: zh, b: zb + ' <span class="zone-scale">≤ 0% descartada · 0–3% analizar · 3–10% óptima · 10–15% evaluar · &gt; 15% descartar</span>' });
+  }
 
   // 2. punto de equilibrio
   const be = 100 / q, margin = pf0 * 100 - be;
@@ -2159,7 +2155,7 @@ function buildTipsIndividual(c){
   // 11. muestra
   tips.push({t:'info', h:'Tamaño de muestra.', b:'Estos parámetros suelen venir de pocas observaciones. Trátalos como estimación, no como hecho, y revisa el modelo cuando llegue información nueva.'});
 
-  tipsIndividual.innerHTML = tipsHTML(idx, notes, tips, LEVELS_IND, SCALE_IND);
+  tipsIndividual.innerHTML = tipsHTML(idx, notes, tips);
   return idx;
 }
 
@@ -2400,7 +2396,7 @@ document.getElementById('btnCalcIndividual').addEventListener('click', ()=>{
   if(!calcName){ nameEl.classList.add('invalid'); nameEl.focus(); showToast('Escribe el nombre del cálculo primero'); return; }
   const r = computeIndividual();
   const inputs = {}; indIds.forEach(id=> inputs[id] = document.getElementById(id).value);
-  const tl = (lastIndividual.tierIdx != null && typeof LEVELS_IND !== 'undefined') ? LEVELS_IND[lastIndividual.tierIdx] : null;
+  const tl = (lastIndividual.tierIdx != null && typeof LEVELS !== 'undefined') ? LEVELS[lastIndividual.tierIdx] : null;
   const entry = {
     ts: Date.now(), inputs,
     title: calcName,
