@@ -3784,7 +3784,7 @@ window.EUKO_SYNC = (function(){
   const wrap = document.getElementById('cloudWrap'), btn = document.getElementById('cloudBtn'),
         lbl = document.getElementById('cloudLabel'), dot = document.getElementById('cloudDot'), menu = document.getElementById('cloudMenu');
   const META = 'euko_st_sync_meta', COL = 'euko_users';
-  let fb = null, user = null, ref = null, unsub = null, timer = null, applying = false, status = 'off';
+  let lastErr = '', fb = null, user = null, ref = null, unsub = null, timer = null, applying = false, status = 'off';
   let meta = { rev:0 };
   try{ meta = Object.assign({ rev:0 }, JSON.parse(localStorage.getItem(META) || '{}')); }catch(e){}
   const saveMeta = () => { try{ localStorage.setItem(META, JSON.stringify(meta)); }catch(e){} };
@@ -3793,7 +3793,7 @@ window.EUKO_SYNC = (function(){
   function setStatus(st){
     status = st;
     dot.className = 'cloud-dot ' + (st === 'ok' ? 'ok' : st === 'sync' ? 'sync' : st === 'err' ? 'err' : '');
-    lbl.textContent = !user ? 'NUBE' : st === 'sync' ? 'SINCRONIZANDO…' : st === 'err' ? 'SIN CONEXIÓN' : 'SINCRONIZADO';
+    lbl.textContent = !user ? 'NUBE' : st === 'sync' ? 'SINCRONIZANDO…' : st === 'err' ? (/permission|unauth/.test(lastErr) ? 'SIN PERMISO' : 'SIN CONEXIÓN') : 'SINCRONIZADO';
   }
   function snap(){ return { hybrid: HYB.cloudGet(), histInd: JSON.stringify(histIndividual), histComb: JSON.stringify(histCombinada) }; }
   function hasLocalData(){
@@ -3820,7 +3820,7 @@ window.EUKO_SYNC = (function(){
     try{
       await fb.setDoc(ref, Object.assign(snap(), { rev, device:(navigator.userAgent || '').slice(0, 80) }));
       meta.rev = rev; meta.dirty = false; saveMeta(); setStatus('ok');
-    }catch(e){ console.warn('sync push', e); setStatus('err'); }
+    }catch(e){ console.warn('sync push', e); lastErr = String((e && (e.code || e.message)) || e); setStatus('err'); }
   }
   function touch(){
     if(applying) return;
@@ -3851,11 +3851,19 @@ window.EUKO_SYNC = (function(){
         const d = s.data;
         if((d.rev || 0) > meta.rev && !same(d)){ applyRemote(d); setStatus('ok'); toast('Datos actualizados desde la nube'); }
       });
-    }catch(e){ console.warn('sync start', e); setStatus('err'); }
+    }catch(e){ console.warn('sync start', e); lastErr = String((e && (e.code || e.message)) || e); setStatus('err'); }
+  }
+  function errHelp(){
+    const c = lastErr.toLowerCase();
+    let h = 'No se pudo sincronizar. Se reintenta al guardar.';
+    if(/permission|unauth/.test(c)) h = 'Firestore rechazó el acceso: las reglas no están publicadas o no coinciden con euko_users/{uid}.';
+    else if(/not-found|not_found/.test(c)) h = 'No existe la base de datos Firestore (default). Créala en la consola de Firebase.';
+    else if(/unavailable|offline|network|fetch/.test(c)) h = 'No llega a Firestore: revisa internet, o desactiva el bloqueador de anuncios/VPN para esta página.';
+    return h + '<br><span style="opacity:.7;font-size:11px">Código: ' + (lastErr || '—').replace(/[<>&]/g,'') + '</span>';
   }
   function menuHTML(){
     if(!user) return '<button type="button" class="theme-opt" data-a="in"><span class="nm">Iniciar sesión con Google</span></button><div class="cloud-info">Tus días, cierres e historial se guardarán en tu cuenta y se verán igual en PC y celular.</div>';
-    return '<div class="cloud-info">' + (user.email || 'Sesión iniciada') + '<br>' + (status === 'err' ? 'Sin conexión: se reintenta al guardar.' : 'Los cambios se sincronizan solos.') + '</div>' +
+    return '<div class="cloud-info">' + (user.email || 'Sesión iniciada') + '<br>' + (status === 'err' ? errHelp() : 'Los cambios se sincronizan solos.') + '</div>' +
       '<button type="button" class="theme-opt" data-a="now"><span class="nm">Sincronizar ahora</span></button>' +
       '<button type="button" class="theme-opt" data-a="out"><span class="nm">Cerrar sesión</span></button>';
   }
