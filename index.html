@@ -137,6 +137,13 @@
 
   /* ---- selector de tema ---- */
   .theme-wrap{ position:relative; }
+  .theme-wrap[hidden]{ display:none; }
+  .cloud-dot{ width:8px; height:8px; border-radius:50%; background:var(--text-faint); flex-shrink:0; }
+  .cloud-dot.ok{ background:var(--pos); box-shadow:0 0 8px var(--pos); }
+  .cloud-dot.sync{ background:var(--warn); }
+  .cloud-dot.err{ background:var(--neg); }
+  @media (max-width:640px){ #cloudLabel{ display:none; } #cloudBtn{ padding-left:12px; padding-right:12px; } #themeLabel{ display:none; } .header-actions{ gap:6px; } }
+  .cloud-info{ padding:6px 9px 8px; font-size:12px; color:var(--text-dim); line-height:1.45; word-break:break-all; }
   .masthead{ z-index:40; }
   .glass-btn .chev{ font-size:9px; opacity:.7; margin-left:1px; }
   .theme-menu{
@@ -1073,6 +1080,7 @@
       </div>
     </div>
     <div class="header-actions">
+      <div class="theme-wrap" id="cloudWrap" hidden><button class="glass-btn" id="cloudBtn" type="button" aria-haspopup="true" aria-expanded="false"><span class="cloud-dot" id="cloudDot"></span><span id="cloudLabel">NUBE</span></button><div class="theme-menu" id="cloudMenu" role="menu" hidden></div></div>
       <div class="theme-wrap"><button class="glass-btn" id="themeToggle" type="button" aria-haspopup="true" aria-expanded="false"><span class="theme-dot"></span><span id="themeLabel">MEDIANOCHE</span><span class="chev">▾</span></button><div class="theme-menu" id="themeMenu" role="menu" hidden></div></div>
     </div>
   </div>
@@ -1492,6 +1500,17 @@
 
 <div class="toast" id="toast"><span class="dot"></span><span id="toastMsg">Guardado</span></div>
 
+<script id="firebase-config">
+/* ====== NUBE · pega aquí la configuración de tu app web de Firebase ======
+   Firebase Console → Configuración del proyecto → Tus apps → App web → "firebaseConfig".
+   Si apiKey queda vacío, la página funciona solo en este aparato (sin botón de nube). */
+window.FIREBASE_CONFIG = {
+  apiKey: 'AIzaSyAhyeXxycIFQgitol6QCyTDAOVVXW_Crn0',
+  authDomain: 'euko-hibrid.firebaseapp.com',
+  projectId: 'euko-hibrid',
+  appId: '1:1048499177016:web:b7118ac07cd0e6cd6fc8cd'
+};
+</script>
 <script>
 /* ================= STATE (must exist before THEME, which reads it) ================= */
 let lastIndividual = { computed:false }, lastCombinada = { computed:false };
@@ -2325,6 +2344,7 @@ function safeLoad(key){
 }
 function safeSave(key, arr){
   try{ localStorage.setItem(key, JSON.stringify(arr)); }catch(e){ /* ignore quota/privacy errors */ }
+  if(window.EUKO_SYNC) window.EUKO_SYNC.touch();
 }
 let histIndividual = safeLoad(HIST_KEY_IND);
 let histCombinada = safeLoad(HIST_KEY_COMB);
@@ -2629,6 +2649,7 @@ window.HYB = (function(){
   let H = (function(){ try{ const r = JSON.parse(localStorage.getItem(KEY) || 'null'); if(r && r.cfg) return sanitize(r); }catch(e){} return blank(); })();
   let warned = false;
   function persist(){
+    if(window.EUKO_SYNC) window.EUKO_SYNC.touch();
     try{ localStorage.setItem(KEY, JSON.stringify(H)); }
     catch(e){ if(!warned){ warned = true; toast('No se pudo guardar en este navegador: usa «Descargar respaldo»'); } }
   }
@@ -3748,8 +3769,143 @@ window.HYB = (function(){
 
   return {
     kpiHTML, charts, onShow, renderAll, voucher:openVoucher,
+    cloudGet(){ return JSON.stringify(H); },
+    cloudSet(txt){ H = sanitize(JSON.parse(txt)); try{ localStorage.setItem(KEY, JSON.stringify(H)); }catch(e){} renderSettings(true); renderAll(); },
     _debug:{ chain, get state(){ return H; }, set state(v){ H = sanitize(v); } }
   };
+})();
+
+/* ================= NUBE (Firebase: Google + Firestore) ================= */
+window.EUKO_SYNC = (function(){
+  const cfg = window.FIREBASE_CONFIG || {};
+  const MOCK = window.EUKO_FB_MOCK || null;
+  const enabled = !!(MOCK || (cfg.apiKey && cfg.projectId));
+  const wrap = document.getElementById('cloudWrap'), btn = document.getElementById('cloudBtn'),
+        lbl = document.getElementById('cloudLabel'), dot = document.getElementById('cloudDot'), menu = document.getElementById('cloudMenu');
+  const META = 'euko_st_sync_meta', COL = 'euko_users';
+  let fb = null, user = null, ref = null, unsub = null, timer = null, applying = false, status = 'off';
+  let meta = { rev:0 };
+  try{ meta = Object.assign({ rev:0 }, JSON.parse(localStorage.getItem(META) || '{}')); }catch(e){}
+  const saveMeta = () => { try{ localStorage.setItem(META, JSON.stringify(meta)); }catch(e){} };
+  const toast = m => { if(typeof showToast === 'function') showToast(m); };
+
+  function setStatus(st){
+    status = st;
+    dot.className = 'cloud-dot ' + (st === 'ok' ? 'ok' : st === 'sync' ? 'sync' : st === 'err' ? 'err' : '');
+    lbl.textContent = !user ? 'NUBE' : st === 'sync' ? 'SINCRONIZANDO…' : st === 'err' ? 'SIN CONEXIÓN' : 'SINCRONIZADO';
+  }
+  function snap(){ return { hybrid: HYB.cloudGet(), histInd: JSON.stringify(histIndividual), histComb: JSON.stringify(histCombinada) }; }
+  function hasLocalData(){
+    let h = {}; try{ h = JSON.parse(HYB.cloudGet()); }catch(e){}
+    return Object.keys(h.days || {}).length > 0 || Object.keys(h.closes || {}).length > 0 || histIndividual.length > 0 || histCombinada.length > 0;
+  }
+  function same(d){ const l = snap(); return d.hybrid === l.hybrid && (d.histInd || '[]') === l.histInd && (d.histComb || '[]') === l.histComb; }
+
+  function applyRemote(d){
+    applying = true;
+    try{
+      HYB.cloudSet(d.hybrid);
+      histIndividual = JSON.parse(d.histInd || '[]'); histCombinada = JSON.parse(d.histComb || '[]');
+      safeSave(HIST_KEY_IND, histIndividual); safeSave(HIST_KEY_COMB, histCombinada);
+      refreshHistoryIndividual(); refreshHistoryCombinada();
+      meta.rev = d.rev || 0; meta.dirty = false; saveMeta();
+    }catch(e){ console.warn('sync apply', e); }
+    applying = false;
+  }
+  async function push(){
+    if(!user || !fb) return;
+    setStatus('sync');
+    const rev = Date.now();
+    try{
+      await fb.setDoc(ref, Object.assign(snap(), { rev, device:(navigator.userAgent || '').slice(0, 80) }));
+      meta.rev = rev; meta.dirty = false; saveMeta(); setStatus('ok');
+    }catch(e){ console.warn('sync push', e); setStatus('err'); }
+  }
+  function touch(){
+    if(applying) return;
+    meta.rev = Date.now(); meta.dirty = true; saveMeta();
+    if(!user || !fb) return;
+    clearTimeout(timer); timer = setTimeout(push, 1200);
+  }
+  async function start(){
+    ref = fb.docRef(COL, user.uid);
+    setStatus('sync');
+    try{
+      const r = await fb.getDoc(ref);
+      if(!r.exists) await push();
+      else{
+        const d = r.data;
+        if(same(d)){ meta.rev = d.rev || meta.rev; saveMeta(); setStatus('ok'); }
+        else if(meta.rev === 0 && hasLocalData()){
+          if(confirm('Este aparato ya tiene datos distintos a los de la nube.\n\nAceptar = usar los de la NUBE (reemplaza los de este aparato).\nCancelar = SUBIR los de este aparato a la nube.')){ applyRemote(d); setStatus('ok'); toast('Datos cargados desde la nube'); }
+          else await push();
+        }
+        else if((d.rev || 0) > meta.rev){ applyRemote(d); setStatus('ok'); toast('Datos cargados desde la nube'); }
+        else if(meta.rev > (d.rev || 0)) await push();
+        else setStatus('ok');
+      }
+      if(unsub) unsub();
+      unsub = fb.onSnap(ref, s => {
+        if(!s.exists || s.pending) return;
+        const d = s.data;
+        if((d.rev || 0) > meta.rev && !same(d)){ applyRemote(d); setStatus('ok'); toast('Datos actualizados desde la nube'); }
+      });
+    }catch(e){ console.warn('sync start', e); setStatus('err'); }
+  }
+  function menuHTML(){
+    if(!user) return '<button type="button" class="theme-opt" data-a="in"><span class="nm">Iniciar sesión con Google</span></button><div class="cloud-info">Tus días, cierres e historial se guardarán en tu cuenta y se verán igual en PC y celular.</div>';
+    return '<div class="cloud-info">' + (user.email || 'Sesión iniciada') + '<br>' + (status === 'err' ? 'Sin conexión: se reintenta al guardar.' : 'Los cambios se sincronizan solos.') + '</div>' +
+      '<button type="button" class="theme-opt" data-a="now"><span class="nm">Sincronizar ahora</span></button>' +
+      '<button type="button" class="theme-opt" data-a="out"><span class="nm">Cerrar sesión</span></button>';
+  }
+  function setMenu(open){ if(open) menu.innerHTML = menuHTML(); menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  async function loadSDK(){
+    if(MOCK) return MOCK;
+    const base = 'https://www.gstatic.com/firebasejs/10.12.2/';
+    const [A, Au, F] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-auth.js'), import(base + 'firebase-firestore.js')]);
+    const app = A.initializeApp(cfg), auth = Au.getAuth(app), db = F.getFirestore(app);
+    return {
+      onAuth: cb => Au.onAuthStateChanged(auth, cb),
+      signIn: async () => {
+        const p = new Au.GoogleAuthProvider();
+        try{ await Au.signInWithPopup(auth, p); }
+        catch(e){
+          if(e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment') await Au.signInWithRedirect(auth, p);
+          else if(e.code !== 'auth/popup-closed-by-user' && e.code !== 'auth/cancelled-popup-request') throw e;
+        }
+      },
+      signOut: () => Au.signOut(auth),
+      docRef: (c, id) => F.doc(db, c, id),
+      getDoc: async r => { const s = await F.getDoc(r); return { exists:s.exists(), data:s.exists() ? s.data() : null }; },
+      setDoc: (r, d) => F.setDoc(r, d),
+      onSnap: (r, cb) => F.onSnapshot(r, s => cb({ exists:s.exists(), data:s.exists() ? s.data() : null, pending:s.metadata.hasPendingWrites }))
+    };
+  }
+  async function init(){
+    if(!enabled) return;
+    wrap.hidden = false; setStatus('off');
+    btn.addEventListener('click', e => { e.stopPropagation(); setMenu(menu.hidden); });
+    document.addEventListener('click', e => { if(!menu.hidden && !e.target.closest('#cloudWrap')) setMenu(false); });
+    menu.addEventListener('click', async e => {
+      const b = e.target.closest('.theme-opt'); if(!b) return;
+      const a = b.dataset.a; setMenu(false);
+      try{
+        if(!fb){ toast('La nube no está disponible ahora'); return; }
+        if(a === 'in') await fb.signIn();
+        else if(a === 'now') await push();
+        else if(a === 'out'){ if(unsub){ unsub(); unsub = null; } await fb.signOut(); }
+      }catch(err){ console.warn(err); toast('No se pudo completar: ' + (err.code || err.message || 'error')); }
+    });
+    try{ fb = await loadSDK(); }
+    catch(e){ console.warn('firebase sdk', e); setStatus('err'); lbl.textContent = 'NUBE · OFF'; return; }
+    fb.onAuth(u => {
+      user = u || null;
+      if(!user){ if(unsub){ unsub(); unsub = null; } setStatus('off'); return; }
+      start();
+    });
+  }
+  init();
+  return { touch, _dbg:{ get meta(){ return meta; }, get status(){ return status; } } };
 })();
 </script>
 </body>
