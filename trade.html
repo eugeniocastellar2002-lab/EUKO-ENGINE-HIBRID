@@ -3784,7 +3784,7 @@ window.EUKO_SYNC = (function(){
   const wrap = document.getElementById('cloudWrap'), btn = document.getElementById('cloudBtn'),
         lbl = document.getElementById('cloudLabel'), dot = document.getElementById('cloudDot'), menu = document.getElementById('cloudMenu');
   const META = 'euko_st_sync_meta', COL = 'euko_users';
-  let lastErr = '', fb = null, user = null, ref = null, unsub = null, timer = null, applying = false, status = 'off';
+  let lastRemote = null, lastErr = '', fb = null, user = null, ref = null, unsub = null, timer = null, applying = false, status = 'off';
   let meta = { rev:0 };
   try{ meta = Object.assign({ rev:0 }, JSON.parse(localStorage.getItem(META) || '{}')); }catch(e){}
   const saveMeta = () => { try{ localStorage.setItem(META, JSON.stringify(meta)); }catch(e){} };
@@ -3800,9 +3800,31 @@ window.EUKO_SYNC = (function(){
     let h = {}; try{ h = JSON.parse(HYB.cloudGet()); }catch(e){}
     return Object.keys(h.days || {}).length > 0 || Object.keys(h.closes || {}).length > 0 || histIndividual.length > 0 || histCombinada.length > 0;
   }
+  const BK = 'euko_st_backups';
+  function counts(d){
+    let h = {}; try{ h = JSON.parse(d.hybrid || '{}'); }catch(e){}
+    let a = [], b = []; try{ a = JSON.parse(d.histInd || '[]'); b = JSON.parse(d.histComb || '[]'); }catch(e){}
+    return { days:Object.keys(h.days || {}).length, closes:Object.keys(h.closes || {}).length, ind:a.length, comb:b.length };
+  }
+  function isEmpty(d){ if(!d) return true; const c = counts(d); return !(c.days || c.closes || c.ind || c.comb); }
+  function describe(d){ const c = counts(d); return c.days + ' días, ' + c.closes + ' cierres, ' + c.ind + ' análisis individuales, ' + c.comb + ' combinadas'; }
+  function getBackups(){ try{ return JSON.parse(localStorage.getItem(BK) || '[]'); }catch(e){ return []; } }
+  function backupLocal(why){
+    const s = snap(); if(isEmpty(s)) return;
+    const list = getBackups().filter(x => x.snap && x.snap.hybrid + x.snap.histInd + x.snap.histComb !== s.hybrid + s.histInd + s.histComb);
+    list.unshift({ t:Date.now(), why:why, snap:s });
+    try{ localStorage.setItem(BK, JSON.stringify(list.slice(0, 6))); }catch(e){ try{ localStorage.setItem(BK, JSON.stringify(list.slice(0, 2))); }catch(e2){} }
+  }
+  function candidates(){
+    const out = getBackups().filter(x => !isEmpty(x.snap)).map(x => ({ t:x.t, snap:x.snap, src:'este aparato' }));
+    if(lastRemote && lastRemote.prev && !isEmpty(lastRemote.prev)) out.push({ t:lastRemote.prev.rev || 0, snap:lastRemote.prev, src:'la nube' });
+    return out.sort((a, b) => b.t - a.t);
+  }
   function same(d){ const l = snap(); return d.hybrid === l.hybrid && (d.histInd || '[]') === l.histInd && (d.histComb || '[]') === l.histComb; }
 
-  function applyRemote(d){
+  function applyRemote(d, force){
+    if(!force && isEmpty(d) && !isEmpty(snap())){ console.warn('sync: se ignoró una copia vacía de la nube'); return false; }
+    backupLocal('antes de aplicar datos de la nube');
     applying = true;
     try{
       HYB.cloudSet(d.hybrid);
@@ -3812,13 +3834,19 @@ window.EUKO_SYNC = (function(){
       meta.rev = d.rev || 0; meta.dirty = false; saveMeta();
     }catch(e){ console.warn('sync apply', e); }
     applying = false;
+    return true;
   }
   async function push(){
     if(!user || !fb) return;
+    if(isEmpty(snap())){ setStatus('ok'); return; } /* nunca se sube un aparato vacío: protege lo que ya hay en la nube */
     setStatus('sync');
     const rev = Date.now();
     try{
-      await fb.setDoc(ref, Object.assign(snap(), { rev, device:(navigator.userAgent || '').slice(0, 80) }));
+      const doc = Object.assign(snap(), { rev, device:(navigator.userAgent || '').slice(0, 80) });
+      if(lastRemote && !isEmpty(lastRemote) && !same(lastRemote)){ doc.prev = { hybrid:lastRemote.hybrid, histInd:lastRemote.histInd || '[]', histComb:lastRemote.histComb || '[]', rev:lastRemote.rev || 0 }; }
+      else if(lastRemote && lastRemote.prev) doc.prev = lastRemote.prev;
+      await fb.setDoc(ref, doc);
+      lastRemote = doc;
       meta.rev = rev; meta.dirty = false; saveMeta(); setStatus('ok');
     }catch(e){ console.warn('sync push', e); lastErr = String((e && (e.code || e.message)) || e); setStatus('err'); }
   }
@@ -3833,23 +3861,25 @@ window.EUKO_SYNC = (function(){
     setStatus('sync');
     try{
       const r = await fb.getDoc(ref);
-      if(!r.exists) await push();
+      lastRemote = r.exists ? r.data : null;
+      const local = snap();
+      if(!r.exists || isEmpty(r.data)){ if(!isEmpty(local)) await push(); else setStatus('ok'); }
       else{
         const d = r.data;
-        if(same(d)){ meta.rev = d.rev || meta.rev; saveMeta(); setStatus('ok'); }
-        else if(meta.rev === 0 && hasLocalData()){
-          if(confirm('Este aparato ya tiene datos distintos a los de la nube.\n\nAceptar = usar los de la NUBE (reemplaza los de este aparato).\nCancelar = SUBIR los de este aparato a la nube.')){ applyRemote(d); setStatus('ok'); toast('Datos cargados desde la nube'); }
+        if(isEmpty(local)){ applyRemote(d); setStatus('ok'); toast('Datos cargados desde la nube'); }
+        else if(same(d)){ meta.rev = d.rev || meta.rev; saveMeta(); setStatus('ok'); }
+        else{
+          const ask = 'Este aparato y la nube tienen datos distintos.\n\nNUBE: ' + describe(d) + '\nESTE APARATO: ' + describe(local) + '\n\nAceptar = usar los de la NUBE (se guarda copia de este aparato).\nCancelar = SUBIR los de este aparato a la nube.';
+          if(confirm(ask)){ applyRemote(d); setStatus('ok'); toast('Datos cargados desde la nube'); }
           else await push();
         }
-        else if((d.rev || 0) > meta.rev){ applyRemote(d); setStatus('ok'); toast('Datos cargados desde la nube'); }
-        else if(meta.rev > (d.rev || 0)) await push();
-        else setStatus('ok');
       }
       if(unsub) unsub();
       unsub = fb.onSnap(ref, s => {
         if(!s.exists || s.pending) return;
-        const d = s.data;
-        if((d.rev || 0) > meta.rev && !same(d)){ applyRemote(d); setStatus('ok'); toast('Datos actualizados desde la nube'); }
+        const d = s.data; lastRemote = d;
+        if(isEmpty(d)){ if(!isEmpty(snap())) push(); return; }
+        if(!same(d) && ((d.rev || 0) > meta.rev || isEmpty(snap()))){ if(applyRemote(d)){ setStatus('ok'); toast('Datos actualizados desde la nube'); } }
       });
     }catch(e){ console.warn('sync start', e); lastErr = String((e && (e.code || e.message)) || e); setStatus('err'); }
   }
@@ -3861,11 +3891,18 @@ window.EUKO_SYNC = (function(){
     else if(/unavailable|offline|network|fetch/.test(c)) h = 'No llega a Firestore: revisa internet, o desactiva el bloqueador de anuncios/VPN para esta página.';
     return h + '<br><span style="opacity:.7;font-size:11px">Código: ' + (lastErr || '—').replace(/[<>&]/g,'') + '</span>';
   }
+  function restore(){
+    const c = candidates();
+    if(!c.length){ toast('No hay copias anteriores guardadas'); return; }
+    const x = c[0];
+    if(!confirm('Restaurar la copia más reciente con datos:\n\n' + describe(x.snap) + '\nGuardada: ' + new Date(x.t).toLocaleString() + ' (en ' + x.src + ')\n\nLo que hay ahora se guarda también como copia. ¿Restaurar?')) return;
+    applyRemote(x.snap, true); toast('Copia restaurada'); if(user && fb) push();
+  }
   function menuHTML(){
     if(!user) return '<button type="button" class="theme-opt" data-a="in"><span class="nm">Iniciar sesión con Google</span></button><div class="cloud-info">Tus días, cierres e historial se guardarán en tu cuenta y se verán igual en PC y celular.</div>';
     return '<div class="cloud-info">' + (user.email || 'Sesión iniciada') + '<br>' + (status === 'err' ? errHelp() : 'Los cambios se sincronizan solos.') + '</div>' +
       '<button type="button" class="theme-opt" data-a="now"><span class="nm">Sincronizar ahora</span></button>' +
-      '<button type="button" class="theme-opt" data-a="out"><span class="nm">Cerrar sesión</span></button>';
+      (candidates().length ? '<button type="button" class="theme-opt" data-a="restore"><span class="nm">Restaurar copia anterior</span></button>' : '') + '<button type="button" class="theme-opt" data-a="out"><span class="nm">Cerrar sesión</span></button>';
   }
   function setMenu(open){ if(open) menu.innerHTML = menuHTML(); menu.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
   async function loadSDK(){
@@ -3899,6 +3936,7 @@ window.EUKO_SYNC = (function(){
       const b = e.target.closest('.theme-opt'); if(!b) return;
       const a = b.dataset.a; setMenu(false);
       try{
+        if(a === 'restore'){ restore(); return; }
         if(!fb){ toast('La nube no está disponible ahora'); return; }
         if(a === 'in') await fb.signIn();
         else if(a === 'now') await push();
