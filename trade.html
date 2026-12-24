@@ -1062,6 +1062,139 @@
   /* ---------- Punto de nivel en cada casilla del historial ---------- */
   .history-tier-dot{ width:8px; height:8px; border-radius:50%; background: var(--hc, var(--text-faint)); box-shadow: 0 0 7px var(--hc, transparent); flex-shrink:0; }
 </style>
+
+<style id="v8css">
+/* ================= v8 · Liquid glass + AMOLED ================= */
+:root{ --lg-blur:14px; --lg-sat:185%; --lg-hi:rgba(255,255,255,.40); --lg-lo:rgba(255,255,255,.10); --lg-core:rgba(255,255,255,.05); --orb-o:.42; }
+:root[data-mode="light"]{ --lg-hi:rgba(255,255,255,.98); --lg-lo:rgba(255,255,255,.60); --lg-core:rgba(255,255,255,.38); --orb-o:.5; }
+/* temas AMOLED: negro puro */
+:root[data-theme="amoled-gold"]{
+  --bg:#000000; --blob-1:#2e2204; --blob-2:#1d1503; --blob-3:#140e02;
+  --glass:rgba(255,255,255,0.05); --glass-strong:rgba(22,18,8,0.78); --glass-border:rgba(245,196,81,0.22); --glass-highlight:rgba(255,226,150,0.18);
+  --line:rgba(245,196,81,0.17); --line-soft:rgba(245,196,81,0.08);
+  --text:#fbf6ea; --text-dim:#bcb092; --text-faint:#7a6f57;
+  --gold:#ffdf8d; --gold-2:#fff0c2; --gold-soft:rgba(255,223,141,0.14);
+  --pos:#4ade80; --pos-soft:rgba(74,222,128,0.14); --neg:#ff6b6b; --neg-soft:rgba(255,107,107,0.14); --warn:#ffa940;
+  --teal:#f5c451; --teal-soft:rgba(245,196,81,0.14); --teal-ring:rgba(245,196,81,0.36);
+  --violet:#b79cff; --violet-soft:rgba(183,156,255,0.15);
+  --bad:#ff8a4c; --diverg-neg:#c0392b; --diverg-mid:#8d7a4a; --diverg-pos:#2fa860;
+  --shadow:0 18px 50px -22px rgba(245,196,81,0.18); --logo-filter:none; --vo-a:#15110a; --vo-b:#000000;
+}
+:root[data-theme="amoled-blue"]{
+  --bg:#000000; --blob-1:#031a3c; --blob-2:#02102a; --blob-3:#0a0a2e;
+  --glass:rgba(255,255,255,0.05); --glass-strong:rgba(6,14,28,0.80); --glass-border:rgba(80,160,255,0.24); --glass-highlight:rgba(150,200,255,0.20);
+  --line:rgba(80,160,255,0.18); --line-soft:rgba(80,160,255,0.08);
+  --text:#eef5ff; --text-dim:#9db3d1; --text-faint:#5f7694;
+  --gold:#ffd166; --gold-2:#ffe29a; --gold-soft:rgba(255,209,102,0.14);
+  --pos:#34d399; --pos-soft:rgba(52,211,153,0.14); --neg:#ff6b7a; --neg-soft:rgba(255,107,122,0.14); --warn:#ffa94d;
+  --teal:#3d9bff; --teal-soft:rgba(61,155,255,0.15); --teal-ring:rgba(61,155,255,0.38);
+  --violet:#9b8cff; --violet-soft:rgba(155,140,255,0.16);
+  --bad:#ff8a5c; --diverg-neg:#c0392b; --diverg-mid:#5f80c0; --diverg-pos:#2fa860;
+  --shadow:0 18px 50px -22px rgba(61,155,255,0.22); --logo-filter:none; --vo-a:#07111f; --vo-b:#000000;
+}
+:root[data-theme^="amoled"]{ --orb-o:.30; --lg-blur:18px; --lg-core:rgba(255,255,255,.035); }
+:root[data-theme^="amoled"] .blob{ opacity:.42; }
+
+/* fondo: bolas de color nítidas que el vidrio muestra al pasar por encima */
+.orb{ position:absolute; border-radius:50%; pointer-events:none; filter:blur(1.5px); opacity:var(--orb-o); will-change:transform; }
+.orb.o1{ width:200px; height:200px; top:16%; left:-50px; background:radial-gradient(circle at 32% 30%, color-mix(in srgb,var(--teal) 62%, #fff) 0%, var(--teal) 36%, transparent 70%); animation:orbA 34s ease-in-out infinite alternate; }
+.orb.o2{ width:150px; height:150px; top:50%; right:5%; background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--violet) 62%, #fff) 0%, var(--violet) 36%, transparent 70%); animation:orbB 28s ease-in-out infinite alternate; }
+.orb.o3{ width:250px; height:250px; bottom:2%; left:34%; background:radial-gradient(circle at 34% 30%, color-mix(in srgb,var(--gold) 62%, #fff) 0%, var(--gold) 34%, transparent 70%); opacity:calc(var(--orb-o) * .8); animation:orbA 40s ease-in-out infinite alternate-reverse; }
+@keyframes orbA{ to{ transform:translate(70px,-60px) scale(1.12); } }
+@keyframes orbB{ to{ transform:translate(-80px,70px) scale(.9); } }
+@media (max-width:480px){ .orb.o1{ width:140px; height:140px; } .orb.o2{ width:110px; height:110px; } .orb.o3{ width:170px; height:170px; } }
+@media (prefers-reduced-motion: reduce){ .orb{ animation:none !important; } }
+:root .blob{ opacity:.72; }
+:root[data-mode="light"] .blob{ opacity:.6; }
+
+/* vidrio líquido: casi transparente, bisel de luz, núcleo brillante */
+:root .glass, :root .card.glass, :root .kpi.glass, :root .masthead.glass, :root .empty-state.glass{
+  background:
+    linear-gradient(145deg, color-mix(in srgb, var(--glass) 70%, transparent) 0%, color-mix(in srgb, var(--glass) 34%, transparent) 52%, color-mix(in srgb, var(--glass) 52%, transparent) 100%);
+  -webkit-backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(1.08);
+  backdrop-filter: blur(var(--lg-blur)) saturate(var(--lg-sat)) brightness(1.08);
+  box-shadow:
+    var(--shadow),
+    inset 2px 2px 1px -1px var(--lg-hi),
+    inset -2px -2px 1px -1px var(--lg-lo),
+    inset 0 0 28px var(--lg-core),
+    inset 0 1px 0 var(--glass-highlight);
+}
+:root[data-theme^="amoled"] .glass, :root[data-theme^="amoled"] .card.glass, :root[data-theme^="amoled"] .kpi.glass, :root[data-theme^="amoled"] .masthead.glass{
+  background: linear-gradient(145deg, rgba(255,255,255,.075) 0%, rgba(255,255,255,.012) 55%, rgba(255,255,255,.04) 100%);
+}
+:root .card.glass::before, :root .kpi.glass::before, :root .masthead.glass::before{
+  background:
+    radial-gradient(360px circle at var(--mx,18%) var(--my,0%), rgba(255,255,255,.10), transparent 62%),
+    linear-gradient(172deg, rgba(255,255,255,.16) 0%, rgba(255,255,255,.03) 22%, rgba(255,255,255,0) 44%, rgba(255,255,255,.04) 100%);
+  opacity:.85;
+}
+:root[data-mode="light"] .card.glass::before, :root[data-mode="light"] .kpi.glass::before{
+  background:
+    radial-gradient(360px circle at var(--mx,18%) var(--my,0%), rgba(255,255,255,.7), transparent 62%),
+    linear-gradient(172deg, rgba(255,255,255,.75) 0%, rgba(255,255,255,.18) 24%, rgba(255,255,255,0) 46%);
+}
+:root .glass-btn, :root .tier-chip{
+  -webkit-backdrop-filter: blur(12px) saturate(170%); backdrop-filter: blur(12px) saturate(170%);
+  background: color-mix(in srgb, var(--glass-strong) 62%, transparent);
+  box-shadow: inset 1.5px 1.5px 1px -1px var(--lg-hi), inset -1.5px -1.5px 1px -1px var(--lg-lo);
+}
+:root .theme-menu{ -webkit-backdrop-filter: blur(22px) saturate(180%); backdrop-filter: blur(22px) saturate(180%); }
+</style>
+
+<style id="v8chart">
+.cn-bar{ display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-bottom:10px; }
+.cn-seg{ display:inline-flex; gap:2px; padding:3px; border-radius:11px; background:color-mix(in srgb, var(--glass-strong) 60%, transparent); border:1px solid var(--line); }
+.cn-seg button{ font-family:var(--font-mono); font-size:11px; font-weight:600; color:var(--text-dim); background:transparent; border:0; border-radius:8px; padding:6px 10px; cursor:pointer; min-height:28px; transition:background .15s, color .15s; white-space:nowrap; }
+.cn-seg button:hover{ color:var(--text); }
+.cn-seg button.on{ background:var(--teal-soft); color:var(--teal); box-shadow:inset 0 0 0 1px var(--teal-ring); }
+.cn-bar select{ background:color-mix(in srgb, var(--glass-strong) 60%, transparent); color:var(--text); border:1px solid var(--line); border-radius:10px; font-family:var(--font-mono); font-size:11px; padding:6px 8px; min-height:34px; }
+.cn-bar select option{ background-color:var(--bg); color:var(--text); }
+.cn-tools{ display:inline-flex; gap:4px; margin-left:auto; }
+.cn-tools button{ width:34px; height:34px; border-radius:10px; border:1px solid var(--line); background:color-mix(in srgb, var(--glass-strong) 60%, transparent); color:var(--text-dim); font-size:15px; line-height:1; cursor:pointer; display:grid; place-items:center; padding:0; }
+.cn-tools button:hover{ color:var(--text); border-color:var(--teal); }
+.cn-leg{ font-family:var(--font-mono); font-size:11px; color:var(--text-dim); display:flex; flex-wrap:wrap; gap:3px 12px; min-height:18px; margin-bottom:6px; }
+.cn-leg b{ color:var(--text); font-weight:600; }
+.cn-leg .d{ color:var(--text); font-weight:700; }
+.cn-cw{ position:relative; width:100%; height:340px; border-radius:12px; overflow:hidden; background:color-mix(in srgb, var(--bg) 35%, transparent); border:1px solid var(--line-soft); }
+.cn-cw canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; cursor:crosshair; }
+.cn-cw canvas.grab{ cursor:grabbing; }
+.cn-hint{ font-size:10.5px; color:var(--text-faint); margin-top:8px; line-height:1.4; }
+#hyCurveCard.cn-full{ position:fixed; inset:0; height:100vh; height:100dvh; transform:none !important; box-sizing:border-box; z-index:300; margin:0; border-radius:0; padding:14px 16px calc(14px + env(safe-area-inset-bottom)); overflow:auto; display:flex; flex-direction:column; background:var(--bg); -webkit-backdrop-filter:none; backdrop-filter:none; }
+#hyCurveCard.cn-full::before, #hyCurveCard.cn-full::after{ display:none; }
+#hyCurveCard.cn-full .chart-wrap{ flex:1 1 auto; display:flex; flex-direction:column; align-items:stretch; min-height:0; }
+#hyCurveCard.cn-full .cn-box{ flex:1 1 auto; display:flex; flex-direction:column; min-height:0; }
+#hyCurveCard.cn-full .cn-cw{ flex:1 1 auto; height:auto; min-height:240px; }
+#hyCurveCard.cn-full canvas{ touch-action:none; }
+@media (min-width:861px){ #hyCurveCard, #hyBarsCard{ grid-column:1 / -1; } .cn-cw{ height:400px; } }
+@media (max-width:640px){
+  .cn-bar{ gap:6px; }
+  #cnRange{ flex:1 1 100%; } #cnRange button{ flex:1; padding:7px 4px; }
+  .cn-seg button{ padding:6px 8px; font-size:10.5px; }
+  #cnMonth{ flex:1 1 0; min-width:0; }
+  #cnInd{ flex:1 1 auto; } #cnInd button{ flex:1; padding:6px 6px; }
+  .cn-tools{ margin-left:auto; } .cn-tools button{ width:32px; height:32px; }
+  .cn-cw{ height:300px; }
+  .cn-leg{ font-size:10.5px; gap:2px 9px; }
+}
+</style>
+<style id="v8mob">
+  .hy-day .vs{display:none}
+  @media (max-width:600px){
+    .hy-day .vf,.hy-cut .vf{display:none} .hy-day .vs,.hy-cut .vs{display:inline}
+    .hy-day .v{font-size:10px !important; letter-spacing:-.03em !important; text-align:center}
+    .hy-day.pending .v,.hy-day.break .v{font-size:8px !important}
+    .hy-cut .v{font-size:11px !important}
+    .hy-day .n{font-size:11px} .hy-day{min-height:56px;overflow:hidden}
+    .logo-chip{overflow:hidden} .logo-chip img{max-width:100%;width:100%;object-fit:contain}
+    #cnMonth{font-size:12px;padding:5px 4px;text-overflow:clip}
+    .card,.kpi{padding-left:14px;padding-right:14px}
+    .kpi .val,.kpi .v{font-size:clamp(18px,6vw,24px);overflow-wrap:anywhere}
+    .dtab{font-size:11px} .dtab th,.dtab td{padding:7px 8px !important;white-space:nowrap}
+    .dtab th:first-child,.dtab td:first-child{position:sticky;left:0;z-index:1;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(6px)}
+    .dtab-wrap,.hy-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  }
+</style>
 </head>
 <body>
 <div class="blobfield">
@@ -1451,7 +1584,7 @@
       </section>
 
       <section class="card glass card-flex acc-g" id="hyCurveCard">
-        <div class="card-head"><h2>Curva de capital</h2><span class="hint">capital al cierre de cada día</span></div>
+        <div class="card-head"><h2>Capital · velas</h2><span class="hint">una vela por día · rueda o pellizco = zoom</span></div>
         <div class="chart-wrap" id="hyCurve"></div>
         <div class="hy-stats" id="hyStats"></div>
       </section>
@@ -1526,6 +1659,8 @@ const THEMES = [
   { id:'dark',     name:'Medianoche', mode:'dark',  sw:['#0a0d13','#4fd1b5','#a393ff'] },
   { id:'ocean',    name:'Océano',     mode:'dark',  sw:['#060d1a','#4cc2ff','#ff9b73'] },
   { id:'amber',    name:'Ámbar',      mode:'dark',  sw:['#0f0d0a','#f2a23c','#e58aa0'] },
+  { id:'amoled-gold', name:'AMOLED Oro',   mode:'dark', sw:['#000000','#f5c451','#b79cff'] },
+  { id:'amoled-blue', name:'AMOLED Azul',  mode:'dark', sw:['#000000','#3d9bff','#9b8cff'] },
   { id:'light',    name:'Alba',       mode:'light', sw:['#eef0ea','#0e8f7b','#6a56d8'] },
   { id:'ivory',    name:'Marfil',     mode:'light', sw:['#f5f0e6','#1f3d7a','#8a3a55'] },
   { id:'lavender', name:'Lavanda',    mode:'light', sw:['#f0eefb','#6a4de8','#0f93a8'] }
@@ -1539,6 +1674,7 @@ function applyTheme(id, save){
   themeLabel.textContent = t.name.toUpperCase();
   themeMenu.querySelectorAll('.theme-opt').forEach(b => b.classList.toggle('on', b.dataset.id === t.id));
   if(save){ try{ localStorage.setItem('euko_st_theme', t.id); }catch(e){} }
+  if(window.HYB && HYB.charts){ try{ requestAnimationFrame(() => HYB.charts(true)); }catch(e){} }
 }
 function buildThemeMenu(){
   let h = '';
@@ -1551,6 +1687,7 @@ function buildThemeMenu(){
   themeMenu.innerHTML = h;
 }
 function setThemeMenu(open){ themeMenu.hidden = !open; themeBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+(function(){ const bf = document.querySelector('.blobfield'); if(!bf) return; ['o1','o2','o3'].forEach(c => { const d = document.createElement('div'); d.className = 'orb ' + c; bf.appendChild(d); }); })();
 buildThemeMenu();
 {
   let saved = null; try{ saved = localStorage.getItem('euko_st_theme'); }catch(e){}
@@ -3008,6 +3145,7 @@ window.HYB = (function(){
   }
 
   /* ---------- calendario ---------- */
+  function shortPct(s){ const m = String(s).match(/^([+\-−]?)(\d[\d.]*)(?:,(\d+))?%$/); if(!m) return s; const n = parseFloat(m[2].replace(/\./g,'') + '.' + (m[3]||'0')); return m[1] + (n >= 100 ? Math.round(n) : n.toFixed(1).replace('.', ',')) + '%'; }
   function renderCal(){
     const ch = chain(), grid = $('calGrid');
     $('calTitle').textContent = ymName(calYm);
@@ -3028,12 +3166,12 @@ window.HYB = (function(){
         title += ' · ' + evs.map((e, i) => '#' + (i+1) + ' ' + TNAME[e.type] + (e.type !== 'break' ? ' ' + nfmt(e.odds,2,4) + ' @ ' + nfmt(e.stake,2,4) + '%' : '')).join(' | ');
         if(row.type === 'win' || row.type === 'loss' || row.type === 'even') title += ' · día ' + decU(row.factor) + ' · ' + decS(row.net) + ' · ' + pctS(row.net*100) + ' · capital ' + money(row.dayEnd);
       }
-      h += '<button type="button" class="' + c + '" data-date="' + iso + '" title="' + esc(title) + '"><span class="n">' + fromISO(iso).getUTCDate() + '</span>' + (evs.length > 1 ? '<i class="ec">' + evs.length + '</i>' : '') + '<span class="v">' + v + '</span></button>';
+      h += '<button type="button" class="' + c + '" data-date="' + iso + '" title="' + esc(title) + '"><span class="n">' + fromISO(iso).getUTCDate() + '</span>' + (evs.length > 1 ? '<i class="ec">' + evs.length + '</i>' : '') + '<span class="v">' + (v.indexOf('%')>0 ? '<span class="vf">' + v + '</span><span class="vs">' + shortPct(v) + '</span>' : v) + '</span></button>';
       if(wd === 6){
         const w = wmap[addD(iso, -6)];
         if(w){
           const net = w.endCap/w.startCap - 1, col = net > 1e-12 ? 'var(--pos)' : net < -1e-12 ? 'var(--neg)' : 'var(--text-dim)';
-          h += '<div class="hy-cut" style="--cc:' + col + '" title="' + esc('Semana ' + fmtShort(wMon(w)) + ' → ' + fmtShort(iso) + ' · inicio ' + money(w.startCap) + ' → cierre ' + money(w.endCap) + ' · ' + decU(w.endCap/w.startCap)) + '"><span class="k">' + (w.closed && iso <= today ? 'cierre' : 'en curso') + '</span><span class="v">' + pctS(net*100) + '</span><span class="s">' + money(w.endCap) + '</span></div>';
+          h += '<div class="hy-cut" style="--cc:' + col + '" title="' + esc('Semana ' + fmtShort(wMon(w)) + ' → ' + fmtShort(iso) + ' · inicio ' + money(w.startCap) + ' → cierre ' + money(w.endCap) + ' · ' + decU(w.endCap/w.startCap)) + '"><span class="k">' + (w.closed && iso <= today ? 'cierre' : 'en curso') + '</span><span class="v"><span class="vf">' + pctS(net*100) + '</span><span class="vs">' + shortPct(pctS(net*100)) + '</span></span><span class="s">' + money(w.endCap) + '</span></div>';
         } else h += '<div class="hy-cut"><span class="k">—</span><span class="v">&nbsp;</span><span class="s"></span></div>';
       }
     }
@@ -3190,83 +3328,273 @@ window.HYB = (function(){
   function ttRows(a){ return a.map(r => '<div class="tt-row"><span class="ln" style="background:' + r[2] + '"></span>' + esc(r[0]) + ' <b style="margin-left:auto">' + esc(r[1]) + '</b></div>').join(''); }
   const colOf = n => n > 1e-12 ? 'var(--pos)' : n < -1e-12 ? 'var(--neg)' : 'var(--text-faint)';
 
+  /* ====== Gráfica de velas interactiva (canvas) ====== */
+  const CN = { st:{ range:'30d', ym:null, ma:true, vol:true, cuts:true, mode:'cap' }, v:{ t0:0, t1:30 }, data:null, cross:null, ptrs:new Map(), cv:null, g:null, W:0, H:0, custom:false, full:false, built:false };
+  try{ Object.assign(CN.st, JSON.parse(localStorage.getItem('euko_st_chartui') || '{}')); }catch(e){}
+  const cnSave = () => { try{ localStorage.setItem('euko_st_chartui', JSON.stringify(CN.st)); }catch(e){} };
+  const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim() || '#888';
+  const idxOf = iso => Math.round((fromISO(iso) - fromISO(CN.data.start)) / 864e5);
+  const isoOf = i => addD(CN.data.start, Math.round(i));
+  const kfmt = v => { const a = Math.abs(v); const s = a >= 1e6 ? (v/1e6).toFixed(2) + 'M' : a >= 1e4 ? (v/1e3).toFixed(1) + 'k' : a >= 1e3 ? (v/1e3).toFixed(2) + 'k' : v.toFixed(a < 10 ? 2 : 0); return s.replace('.', ','); };
+  function niceTicks(mn, mx, n){
+    const span = mx - mn || 1, raw = span / n, mag = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / mag;
+    const st = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag, out = [];
+    for(let v = Math.ceil(mn / st) * st; v <= mx + st*1e-6; v += st) out.push(+v.toFixed(10));
+    return out;
+  }
+  function cnBuild(ch){
+    const start = ch.start, last = Math.round((fromISO(ch.activeLast) - fromISO(start)) / 864e5);
+    const candles = [], closes = [];
+    ch.rows.forEach(r => {
+      const i = Math.round((fromISO(r.iso) - fromISO(start)) / 864e5);
+      if(i > last) return;
+      closes[i] = r.endCap;
+      if(!r.evs.length) return;
+      let run = r.startCap, hi = run, lo = run;
+      r.evProfits.forEach(pf => { run += pf; if(run > hi) hi = run; if(run < lo) lo = run; });
+      if(Math.abs(r.adj) > 1e-9){ run += r.adj; if(run > hi) hi = run; if(run < lo) lo = run; }
+      const stake = r.evs.reduce((a, e) => a + (e.type === 'break' ? 0 : (+e.stake || 0)), 0);
+      candles.push({ i, iso:r.iso, o:r.startCap, c:r.endCap, h:hi, l:lo, type:r.type, stake, n:r.evs.length, net:r.net, adj:r.adj });
+    });
+    const ma = closes.map((_, i) => { if(i < 6) return null; let s = 0; for(let k = i - 6; k <= i; k++) s += closes[k]; return s / 7; });
+    return { start, last, candles, closes, ma, cap0:H.cfg.capital };
+  }
+  const cnTv = v => CN.st.mode === 'pct' ? (v / CN.data.cap0 - 1) * 100 : v;
+  function cnMonths(){
+    const seen = {}; CN.data.candles.forEach(c => { seen[ymOf(c.iso)] = 1; });
+    const cur = ymOf(addD(CN.data.start, CN.data.last)); seen[cur] = 1;
+    return Object.keys(seen).sort().reverse();
+  }
+  function cnPreset(key){
+    const d = CN.data, last = d.last;
+    let t0, t1;
+    if(key === 'month'){
+      const ym = CN.st.ym || ymOf(addD(d.start, last));
+      t0 = idxOf(ym + '-01') - 0.7; t1 = idxOf(lastOfMonth(ym)) + 0.7;
+    } else if(key === 'all'){ t0 = -0.7; t1 = last + 0.9; }
+    else { const n = key === '7d' ? 7 : key === '90d' ? 90 : 30; t1 = last + 0.9; t0 = t1 - n; if(t0 < -0.7){ t1 += (-0.7 - t0); t0 = -0.7; } }
+    if(t1 - t0 < 6){ const c = (t0 + t1) / 2; t0 = c - 3; t1 = c + 3; }
+    CN.v = { t0, t1 }; CN.custom = false;
+  }
+  function cnClamp(){
+    const d = CN.data, v = CN.v; let span = v.t1 - v.t0;
+    const maxSpan = Math.max(40, (d.last + 4) * 1.5);
+    span = Math.max(3, Math.min(maxSpan, span));
+    let c = (v.t0 + v.t1) / 2;
+    const lo = -span * 0.45 - 1, hi = d.last + span * 0.45 + 1;
+    if(v.t1 > hi + 0.0001 || v.t0 < lo - 0.0001){ c = Math.max(lo + span/2, Math.min(hi - span/2, c)); }
+    CN.v = { t0:c - span/2, t1:c + span/2 };
+  }
+  function cnLayout(){
+    const mobile = CN.W < 520, padR = mobile ? 50 : 66, padL = 6, padT = 10, padB = 22;
+    const vol = CN.st.vol, volH = vol ? Math.round((CN.H - padT - padB) * 0.17) : 0, gap = vol ? 8 : 0;
+    return { mobile, padL, padR, padT, padB, volH, gap, pw:CN.W - padL - padR, ph:CN.H - padT - padB - volH - gap };
+  }
+  function cnDraw(){
+    const d = CN.data, c = CN.cv; if(!d || !c || !CN.W) return;
+    const g = CN.g, dpr = window.devicePixelRatio || 1, W = CN.W, Ht = CN.H, L = cnLayout(), v = CN.v;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Ht);
+    const col = { pos:cssv('--pos'), neg:cssv('--neg'), dim:cssv('--text-dim'), faint:cssv('--text-faint'), line:cssv('--line-soft'), teal:cssv('--teal'), gold:cssv('--gold'), violet:cssv('--violet'), text:cssv('--text'), bg:cssv('--bg') };
+    const span = v.t1 - v.t0, slot = L.pw / span;
+    const X = tt => L.padL + (tt - v.t0) * slot;
+    const vis = d.candles.filter(k => k.i >= v.t0 - 1 && k.i <= v.t1 + 1);
+    let mn = Infinity, mx = -Infinity;
+    vis.forEach(k => { const a = cnTv(k.l), b = cnTv(k.h); if(a < mn) mn = a; if(b > mx) mx = b; });
+    if(CN.st.ma) for(let i = Math.max(0, Math.floor(v.t0)); i <= Math.min(d.last, Math.ceil(v.t1)); i++){ const m = d.ma[i]; if(m != null){ const q = cnTv(m); if(q < mn) mn = q; if(q > mx) mx = q; } }
+    if(!isFinite(mn)){ const q = cnTv(d.closes[Math.max(0, Math.min(d.last, Math.round(v.t1)))] || d.cap0); mn = q * 0.995; mx = q * 1.005; }
+    let pad = (mx - mn) * 0.12; if(pad < Math.abs(mx) * 0.002) pad = Math.abs(mx) * 0.002 || 0.5; mn -= pad; mx += pad;
+    const Y = q => L.padT + L.ph * (1 - (q - mn) / (mx - mn));
+    g.font = '10px ' + cssv('--font-mono'); g.textBaseline = 'middle';
+    // rejilla horizontal + eje derecho
+    g.lineWidth = 1;
+    niceTicks(mn, mx, L.mobile ? 4 : 5).forEach(q => {
+      const y = Math.round(Y(q)) + .5; g.strokeStyle = col.line; g.beginPath(); g.moveTo(L.padL, y); g.lineTo(L.padL + L.pw, y); g.stroke();
+      g.fillStyle = col.faint; g.textAlign = 'left'; g.fillText(CN.st.mode === 'pct' ? (q >= 0 ? '+' : '') + q.toFixed(Math.abs(q) < 10 ? 1 : 0).replace('.', ',') + '%' : kfmt(q), L.padL + L.pw + 6, y);
+    });
+    // rejilla vertical + etiquetas de fecha
+    const steps = [1,2,3,7,14,30,60,90], need = 58 / slot; let step = steps.find(s => s >= need) || 120;
+    g.textAlign = 'center';
+    let firstI = Math.ceil(v.t0); firstI = firstI - ((firstI % step) + step) % step;
+    for(let i = firstI; i <= v.t1 + 0.5; i += step){
+      if(i < 0 || i > d.last + 1) continue; const x = Math.round(X(i)) + .5; if(x < L.padL || x > L.padL + L.pw) continue;
+      g.strokeStyle = col.line; g.beginPath(); g.moveTo(x, L.padT); g.lineTo(x, L.padT + L.ph + L.gap + L.volH); g.stroke();
+      g.fillStyle = col.faint; g.fillText(fmtShort(isoOf(i)), x, Ht - 9);
+    }
+    // cortes: domingos y fin de mes
+    if(CN.st.cuts){
+      for(let i = Math.max(0, Math.floor(v.t0)); i <= Math.min(d.last, Math.ceil(v.t1)); i++){
+        const iso = isoOf(i), me = ymOf(addD(iso, 1)) !== ymOf(iso), sun = wdOf(iso) === 6;
+        if(!me && !sun) continue; const x = Math.round(X(i + 0.5)) + .5; if(x < L.padL || x > L.padL + L.pw) continue;
+        g.save(); g.setLineDash(me ? [] : [2, 4]); g.strokeStyle = me ? col.gold : col.teal; g.globalAlpha = me ? .5 : .35;
+        g.beginPath(); g.moveTo(x, L.padT); g.lineTo(x, L.padT + L.ph); g.stroke(); g.restore();
+      }
+    }
+    // capital inicial
+    const y0 = Y(cnTv(d.cap0));
+    if(y0 > L.padT && y0 < L.padT + L.ph){ g.save(); g.setLineDash([3, 5]); g.strokeStyle = col.faint; g.globalAlpha = .7; g.beginPath(); g.moveTo(L.padL, Math.round(y0) + .5); g.lineTo(L.padL + L.pw, Math.round(y0) + .5); g.stroke(); g.restore(); g.fillStyle = col.faint; g.textAlign = 'left'; g.fillText('inicio', L.padL + 4, y0 - 7); }
+    // volumen = stake
+    if(CN.st.vol && L.volH){
+      const vy = L.padT + L.ph + L.gap; let smax = 1; vis.forEach(k => { if(k.stake > smax) smax = k.stake; });
+      const bw = Math.max(1, Math.min(26, slot * 0.62));
+      vis.forEach(k => {
+        if(!k.stake) return; const h = Math.max(1.5, k.stake / smax * (L.volH - 2));
+        g.globalAlpha = .55; g.fillStyle = k.type === 'win' ? col.pos : k.type === 'loss' ? col.neg : k.type === 'pending' ? col.violet : col.dim; g.fillRect(X(k.i) - bw/2, vy + L.volH - h, bw, h); g.globalAlpha = 1;
+      });
+      g.fillStyle = col.faint; g.textAlign = 'left'; g.fillText('stake %', L.padL + 4, vy + 7);
+    }
+    // velas
+    g.save(); g.beginPath(); g.rect(L.padL, L.padT - 2, L.pw, L.ph + 4); g.clip();
+    const bw = Math.max(1, Math.min(26, slot * 0.64));
+    vis.forEach(k => {
+      const x = X(k.i), up = k.c >= k.o, flat = (k.type === 'break' || k.type === 'pending' || k.type === 'even' || Math.abs(k.c - k.o) < 1e-9);
+      const colr = k.type === 'pending' ? col.violet : k.type === 'break' ? col.faint : (k.type === 'win' || (up && !flat)) ? col.pos : (k.type === 'loss' || !up) ? col.neg : col.dim;
+      const yh = Y(cnTv(k.h)), yl = Y(cnTv(k.l)), yo = Y(cnTv(k.o)), yc = Y(cnTv(k.c));
+      g.strokeStyle = colr; g.fillStyle = colr; g.lineWidth = Math.max(1, Math.min(2, bw * .18));
+      g.beginPath(); g.moveTo(Math.round(x) + .5, yh); g.lineTo(Math.round(x) + .5, yl); g.stroke();
+      const top = Math.min(yo, yc), hh = Math.max(flat ? 2 : 1.5, Math.abs(yc - yo));
+      if(flat){ g.fillRect(x - bw/2, yo - 1, bw, 2.2); }
+      else if(bw > 7 && g.roundRect){ g.beginPath(); g.roundRect(x - bw/2, top, bw, hh, Math.min(3, bw * .22)); g.fill(); }
+      else g.fillRect(x - bw/2, top, bw, hh);
+    });
+    // media móvil 7
+    if(CN.st.ma){
+      g.strokeStyle = col.gold; g.lineWidth = 1.6; g.beginPath(); let st = false;
+      for(let i = Math.max(0, Math.floor(v.t0) - 1); i <= Math.min(d.last, Math.ceil(v.t1) + 1); i++){ const m = d.ma[i]; if(m == null) continue; const x = X(i), y = Y(cnTv(m)); if(!st){ g.moveTo(x, y); st = true; } else g.lineTo(x, y); }
+      g.stroke();
+    }
+    g.restore();
+    // último precio
+    const lc = d.candles.length ? d.candles[d.candles.length - 1] : null;
+    if(lc){
+      const q = cnTv(lc.c), y = Y(q); if(y > L.padT && y < L.padT + L.ph){
+        const cl = lc.c >= lc.o ? col.pos : col.neg;
+        g.save(); g.setLineDash([2, 3]); g.strokeStyle = cl; g.globalAlpha = .7; g.beginPath(); g.moveTo(L.padL, Math.round(y) + .5); g.lineTo(L.padL + L.pw, Math.round(y) + .5); g.stroke(); g.restore();
+        cnTag(g, CN.st.mode === 'pct' ? (q >= 0 ? '+' : '') + q.toFixed(2).replace('.', ',') + '%' : kfmt(q), L.padL + L.pw + 2, y, cl, col.bg);
+      }
+    }
+    // cruz
+    const cr = CN.cross;
+    if(cr && cr.x >= L.padL && cr.x <= L.padL + L.pw){
+      const tt = v.t0 + (cr.x - L.padL) / slot, ii = Math.round(tt), cx = Math.round(X(ii)) + .5;
+      g.save(); g.setLineDash([4, 4]); g.strokeStyle = col.dim; g.globalAlpha = .8; g.lineWidth = 1;
+      g.beginPath(); g.moveTo(cx, L.padT); g.lineTo(cx, L.padT + L.ph + L.gap + L.volH); g.stroke();
+      if(cr.y >= L.padT && cr.y <= L.padT + L.ph){ g.beginPath(); g.moveTo(L.padL, Math.round(cr.y) + .5); g.lineTo(L.padL + L.pw, Math.round(cr.y) + .5); g.stroke(); }
+      g.restore();
+      if(cr.y >= L.padT && cr.y <= L.padT + L.ph){ const q = mn + (1 - (cr.y - L.padT) / L.ph) * (mx - mn); cnTag(g, CN.st.mode === 'pct' ? (q >= 0 ? '+' : '') + q.toFixed(2).replace('.', ',') + '%' : kfmt(q), L.padL + L.pw + 2, cr.y, col.text, col.bg); }
+      if(ii >= 0 && ii <= d.last) cnTag(g, fmtShort(isoOf(ii)), cx, Ht - 9, col.text, col.bg, true);
+    }
+    cnLegend();
+  }
+  function cnTag(g, txt, x, y, bg, fg, center){
+    g.save(); g.font = '10px ' + cssv('--font-mono'); const w = g.measureText(txt).width + 10, h = 16;
+    const x0 = center ? x - w/2 : x; g.fillStyle = bg; g.beginPath(); if(g.roundRect) g.roundRect(x0, y - h/2, w, h, 4); else g.rect(x0, y - h/2, w, h); g.fill();
+    g.fillStyle = fg; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(txt, x0 + 5, y + .5); g.restore();
+  }
+  function cnLegend(){
+    const el = document.getElementById('cnLeg'); if(!el || !CN.data) return;
+    const d = CN.data, L = cnLayout(); let k = null;
+    if(CN.cross){ const tt = CN.v.t0 + (CN.cross.x - L.padL) / (L.pw / (CN.v.t1 - CN.v.t0)); const ii = Math.round(tt); k = d.candles.find(c => c.i === ii) || null; if(!k){ el.innerHTML = '<span class="d">' + esc(ii >= 0 && ii <= d.last ? fmtDayY(isoOf(ii)) : '—') + '</span><span>sin registro</span>'; return; } }
+    if(!k) k = d.candles[d.candles.length - 1];
+    if(!k){ el.innerHTML = ''; return; }
+    const cl = k.c >= k.o ? 'var(--pos)' : 'var(--neg)', stl = { win:'verde', loss:'rojo', 'break':'break day', pending:'pendiente', even:'neto 0' }[k.type] || '';
+    el.innerHTML = '<span class="d">' + esc(fmtDayY(k.iso)) + '</span><span>Ap <b>' + money(k.o) + '</b></span><span>Máx <b>' + money(k.h) + '</b></span><span>Mín <b>' + money(k.l) + '</b></span><span>Cie <b style="color:' + cl + '">' + money(k.c) + '</b></span>' +
+      ((k.type === 'win' || k.type === 'loss' || k.type === 'even') ? '<span style="color:' + cl + '">' + pctS(k.net * 100) + '</span>' : '') + '<span>' + stl + (k.n > 1 ? ' · ' + k.n + ' eventos' : '') + (k.stake ? ' · stake ' + pctU(k.stake) : '') + '</span>';
+  }
+  function cnResize(){
+    const cw = document.querySelector('#hyCurve .cn-cw'); if(!cw || !CN.cv) return;
+    const r = cw.getBoundingClientRect(); if(!r.width || !r.height) return;
+    const dpr = window.devicePixelRatio || 1; CN.W = r.width; CN.H = r.height;
+    CN.cv.width = Math.round(r.width * dpr); CN.cv.height = Math.round(r.height * dpr);
+    cnDraw();
+  }
+  function cnZoom(f, px){
+    const L = cnLayout(), v = CN.v, span = v.t1 - v.t0, anchor = v.t0 + ((px == null ? L.padL + L.pw/2 : px) - L.padL) / L.pw * span;
+    const ns = span * f, ratio = ((px == null ? L.padL + L.pw/2 : px) - L.padL) / L.pw;
+    CN.v = { t0:anchor - ns * ratio, t1:anchor + ns * (1 - ratio) }; CN.custom = true; cnClamp(); cnDraw();
+  }
+  function cnPan(dxPx){
+    const L = cnLayout(), span = CN.v.t1 - CN.v.t0, dt = -dxPx / L.pw * span;
+    CN.v = { t0:CN.v.t0 + dt, t1:CN.v.t1 + dt }; CN.custom = true; cnClamp(); cnDraw();
+  }
+  function cnMark(){
+    document.querySelectorAll('#cnRange button').forEach(b => b.classList.toggle('on', b.dataset.r === CN.st.range));
+    document.querySelectorAll('#cnInd button').forEach(b => b.classList.toggle('on', !!CN.st[b.dataset.i]));
+    document.querySelectorAll('#cnMode button').forEach(b => b.classList.toggle('on', b.dataset.m === CN.st.mode));
+  }
+  function cnSetRange(key){ CN.st.range = key; cnSave(); cnPreset(key); cnMark(); cnDraw(); }
+  function cnFull(on){
+    CN.full = on; const card = $('hyCurveCard'); card.classList.toggle('cn-full', on);
+    document.body.style.overflow = on ? 'hidden' : '';
+    const b = $('cnFull'); if(b){ b.textContent = on ? '✕' : '⛶'; b.title = on ? 'Cerrar pantalla completa (Esc)' : 'Ampliar'; }
+    requestAnimationFrame(() => { cnResize(); if(!on) card.scrollIntoView({ block:'nearest' }); });
+  }
+  function cnMount(wrap){
+    wrap.innerHTML =
+      '<div class="cn-box"><div class="cn-bar">' +
+      '<div class="cn-seg" id="cnRange"><button type="button" data-r="7d">7D</button><button type="button" data-r="30d">30D</button><button type="button" data-r="90d">90D</button><button type="button" data-r="month">MES</button><button type="button" data-r="all">TODO</button></div>' +
+      '<select id="cnMonth" aria-label="Elegir mes"></select>' +
+      '<div class="cn-seg" id="cnInd"><button type="button" data-i="ma" title="Media móvil de 7 días">MA7</button><button type="button" data-i="vol" title="Stake por día">VOL</button><button type="button" data-i="cuts" title="Cortes de domingo y de mes">CORTES</button></div>' +
+      '<div class="cn-seg" id="cnMode"><button type="button" data-m="cap" title="Capital">$</button><button type="button" data-m="pct" title="Rendimiento acumulado">%</button></div>' +
+      '<div class="cn-tools"><button type="button" id="cnMinus" title="Alejar" aria-label="Alejar">−</button><button type="button" id="cnPlus" title="Acercar" aria-label="Acercar">+</button><button type="button" id="cnReset" title="Reiniciar vista" aria-label="Reiniciar vista">⟲</button><button type="button" id="cnFull" title="Ampliar" aria-label="Ampliar">⛶</button></div></div>' +
+      '<div class="cn-leg" id="cnLeg"></div><div class="cn-cw"><canvas id="cnCv"></canvas></div>' +
+      '<div class="cn-hint">Rueda del mouse o pellizco con dos dedos = zoom · arrastra para mover · toca o pasa el cursor para ver cada vela · doble toque = reiniciar. Línea dorada = media móvil de 7 días; punteadas = cortes (domingo y fin de mes).</div></div>';
+    CN.cv = $('cnCv'); CN.g = CN.cv.getContext('2d'); CN.built = true;
+    $('cnRange').addEventListener('click', e => { const b = e.target.closest('button'); if(b) cnSetRange(b.dataset.r); });
+    $('cnInd').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; CN.st[b.dataset.i] = !CN.st[b.dataset.i]; cnSave(); cnMark(); cnDraw(); });
+    $('cnMode').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; CN.st.mode = b.dataset.m; cnSave(); cnMark(); cnDraw(); });
+    $('cnMonth').addEventListener('change', e => { CN.st.ym = e.target.value; CN.st.range = 'month'; cnSave(); cnPreset('month'); cnMark(); cnDraw(); });
+    $('cnPlus').addEventListener('click', () => cnZoom(0.6)); $('cnMinus').addEventListener('click', () => cnZoom(1.6));
+    $('cnReset').addEventListener('click', () => { cnPreset(CN.st.range); cnDraw(); });
+    $('cnFull').addEventListener('click', () => cnFull(!CN.full));
+    document.addEventListener('keydown', e => { if(e.key === 'Escape' && CN.full) cnFull(false); });
+    const cv = CN.cv; let lastTap = 0, moved = false, down = null, pinch = null;
+    const pos = e => { const r = cv.getBoundingClientRect(); return { x:e.clientX - r.left, y:e.clientY - r.top }; };
+    cv.addEventListener('wheel', e => { e.preventDefault(); const p = pos(e); if(e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) cnPan(-(e.deltaX || e.deltaY)); else cnZoom(Math.exp(e.deltaY * 0.0015), p.x); }, { passive:false });
+    cv.addEventListener('pointerdown', e => {
+      cv.setPointerCapture(e.pointerId); const p = pos(e); CN.ptrs.set(e.pointerId, p); moved = false;
+      if(CN.ptrs.size === 1){ down = { x:p.x, y:p.y, last:p.x, touch:e.pointerType !== 'mouse' }; const now = Date.now(); if(now - lastTap < 320){ cnPreset(CN.st.range); CN.cross = null; cnDraw(); lastTap = 0; return; } lastTap = now; }
+      if(CN.ptrs.size === 2){ const a = [...CN.ptrs.values()]; pinch = { d:Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mid:(a[0].x + a[1].x)/2 }; CN.cross = null; }
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = pos(e);
+      if(CN.ptrs.has(e.pointerId)) CN.ptrs.set(e.pointerId, p);
+      if(CN.ptrs.size >= 2 && pinch){
+        const a = [...CN.ptrs.values()], dd = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y), mid = (a[0].x + a[1].x)/2;
+        if(dd > 8 && pinch.d > 8){ cnZoom(pinch.d / dd, mid); cnPan(mid - pinch.mid); pinch.d = dd; pinch.mid = mid; } moved = true; return;
+      }
+      if(CN.ptrs.size === 1 && down){
+        const dx = p.x - down.last;
+        if(!down.touch || Math.abs(p.x - down.x) > 5 || moved){ if(Math.abs(p.x - down.x) > 3) moved = true; if(moved){ cv.classList.add('grab'); cnPan(dx); } down.last = p.x; if(down.touch) CN.cross = null; else CN.cross = p; if(!moved) return; return; }
+        return;
+      }
+      if(e.pointerType === 'mouse'){ CN.cross = p; cnDraw(); }
+    });
+    const up = e => {
+      const wasTouchTap = down && down.touch && !moved && CN.ptrs.size === 1;
+      CN.ptrs.delete(e.pointerId); cv.classList.remove('grab'); if(CN.ptrs.size < 2) pinch = null;
+      if(wasTouchTap){ CN.cross = pos(e); cnDraw(); }
+      if(CN.ptrs.size === 0) down = null;
+    };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('pointerleave', e => { if(e.pointerType === 'mouse'){ CN.cross = null; cnDraw(); } });
+    cv.addEventListener('dblclick', () => { cnPreset(CN.st.range); CN.cross = null; cnDraw(); });
+    if(window.ResizeObserver) new ResizeObserver(() => cnResize()).observe(cv.parentElement);
+  }
   function chartCurve(force){
-    const wrap = $('hyCurve'), W = wrap.clientWidth; if(!W) return;
-    if(!force && Math.abs(W - (_w.curve || 0)) <= 6 && wrap.dataset.ok === '1') return;
-    _w.curve = W;
+    const wrap = $('hyCurve'); if(!wrap.clientWidth) return;
+    if(!force && CN.built && wrap.dataset.ok === 'cn') return;
     const ch = chain();
-    if(!ch.ok){ wrap.innerHTML = '<div class="hy-empty">Configura el capital inicial y registra tu primer día para ver la curva.</div>'; wrap.dataset.ok = ''; $('hyStats').innerHTML = ''; return; }
+    if(!ch.ok){ wrap.innerHTML = '<div class="hy-empty">Configura el capital inicial y registra tu primer día para ver la gráfica.</div>'; wrap.dataset.ok = ''; CN.built = false; $('hyStats').innerHTML = ''; return; }
     const rows = ch.rows.filter(r => r.iso <= ch.activeLast);
     const pts = [{ iso:addD(ch.start,-1), cap:H.cfg.capital, row:null }].concat(rows.map(r => ({ iso:r.iso, cap:r.endCap, row:r })));
-    if(rows.length < 1){ wrap.innerHTML = '<div class="hy-empty">Registra tu primer día para ver la curva.</div>'; wrap.dataset.ok = ''; return; }
-    const mobile = W < 520, Ht = mobile ? 230 : 270, padL = mobile ? 52 : 62, padR = 14, padT = 18, padB = 28;
-    const pw = W - padL - padR, ph = Ht - padT - padB;
-    let mn = Math.min.apply(null, pts.map(p => p.cap)), mx = Math.max.apply(null, pts.map(p => p.cap));
-    let pad = (mx - mn) * 0.14; if(pad < mx * 0.004) pad = mx * 0.004;
-    mn -= pad; mx += pad;
-    const n = pts.length - 1, X = i => padL + (n ? pw * i / n : pw/2), Y = v => padT + ph * (1 - (v - mn)/(mx - mn));
-    const d = pts.map((p,i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ',' + Y(p.cap).toFixed(1)).join(' ');
-    const area = d + ' L' + X(n).toFixed(1) + ',' + (padT+ph) + ' L' + X(0).toFixed(1) + ',' + (padT+ph) + ' Z';
-    let g = '';
-    for(let k = 0; k <= 3; k++){
-      const v = mn + (mx - mn) * k/3, y = Y(v);
-      g += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + y.toFixed(1) + '" y2="' + y.toFixed(1) + '" stroke="var(--line-soft)"/><text x="' + (padL-8) + '" y="' + (y+3.5).toFixed(1) + '" text-anchor="end" font-size="9.5" fill="var(--text-faint)" font-family="var(--font-mono)">' + nfmt(v, 0, 0) + '</text>';
-    }
-    // referencia: capital inicial
-    const y0 = Y(H.cfg.capital);
-    g += '<line x1="' + padL + '" x2="' + (W-padR) + '" y1="' + y0.toFixed(1) + '" y2="' + y0.toFixed(1) + '" stroke="var(--text-faint)" stroke-dasharray="2 4" opacity=".6"/>';
-    // cortes: domingos (punteado) y fin de mes (con etiqueta)
-    let cuts = '', lastLbl = -99;
-    pts.forEach((p,i) => {
-      if(!p.row) return;
-      const wd = wdOf(p.iso), me = ymOf(addD(p.iso,1)) !== ymOf(p.iso);
-      if(me){
-        cuts += '<line x1="' + X(i).toFixed(1) + '" x2="' + X(i).toFixed(1) + '" y1="' + padT + '" y2="' + (padT+ph) + '" stroke="var(--gold)" opacity=".55"/>';
-        if(X(i) - lastLbl > 44){ cuts += '<text x="' + X(i).toFixed(1) + '" y="' + (padT+ph+13) + '" text-anchor="middle" font-size="9" fill="var(--gold)" font-family="var(--font-mono)">cierre ' + MESC[fromISO(p.iso).getUTCMonth()] + '</text>'; lastLbl = X(i); }
-      } else if(wd === 6){
-        cuts += '<line x1="' + X(i).toFixed(1) + '" x2="' + X(i).toFixed(1) + '" y1="' + padT + '" y2="' + (padT+ph) + '" stroke="var(--teal)" stroke-dasharray="2 4" opacity=".4"/>';
-      }
-    });
-    // etiquetas x (fechas)
-    let xl = '', every = Math.max(1, Math.ceil(pts.length / (mobile ? 5 : 9)));
-    pts.forEach((p,i) => { if(i % every === 0 && p.row) xl += '<text x="' + X(i).toFixed(1) + '" y="' + (Ht-4) + '" text-anchor="middle" font-size="9.5" fill="var(--text-faint)" font-family="var(--font-mono)">' + fmtShort(p.iso) + '</text>'; });
-    // puntos
-    const rad = pts.length > 60 ? 2.2 : 3.6;
-    let dots = '';
-    pts.forEach((p,i) => {
-      if(!p.row || !p.row.rec) return;
-      const t = p.row.type, c = t === 'win' ? 'var(--pos)' : t === 'loss' ? 'var(--neg)' : (t === 'break' || t === 'even') ? 'var(--text-dim)' : 'var(--violet)';
-      dots += '<circle cx="' + X(i).toFixed(1) + '" cy="' + Y(p.cap).toFixed(1) + '" r="' + rad + '" fill="' + c + '" stroke="var(--bg)" stroke-width="1.5"/>';
-    });
-    wrap.innerHTML = '<svg width="' + W + '" height="' + Ht + '" viewBox="0 0 ' + W + ' ' + Ht + '" style="display:block;overflow:visible">' +
-      '<defs><linearGradient id="hyAg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="var(--teal)" stop-opacity=".30"/><stop offset="100%" stop-color="var(--teal)" stop-opacity="0"/></linearGradient>' +
-      '<linearGradient id="hyLg" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="var(--violet)"/><stop offset="100%" stop-color="var(--teal)"/></linearGradient></defs>' +
-      g + cuts + '<path class="hy-area" d="' + area + '" fill="url(#hyAg)"/><path class="hy-line" pathLength="1" d="' + d + '" fill="none" stroke="url(#hyLg)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' +
-      dots + xl + '<line id="hyCh" x1="0" x2="0" y1="' + padT + '" y2="' + (padT+ph) + '" stroke="var(--text-dim)" stroke-dasharray="3 3" opacity="0"/>' +
-      '<circle id="hyChd" r="5" fill="var(--teal)" stroke="var(--bg)" stroke-width="2" opacity="0"/>' +
-      '<rect id="hyOv" x="' + padL + '" y="' + padT + '" width="' + pw + '" height="' + ph + '" fill="transparent" style="cursor:crosshair"/></svg>';
-    wrap.dataset.ok = '1';
-    const tip = tipEl(wrap), ov = wrap.querySelector('#hyOv'), chl = wrap.querySelector('#hyCh'), chd = wrap.querySelector('#hyChd');
-    function move(e){
-      const r = ov.getBoundingClientRect(), px = e.clientX - r.left;
-      let i = n ? Math.round(px / pw * n) : 0; i = Math.max(0, Math.min(n, i));
-      const p = pts[i], x = X(i), y = Y(p.cap);
-      chl.setAttribute('x1', x); chl.setAttribute('x2', x); chl.setAttribute('opacity', .7);
-      chd.setAttribute('cx', x); chd.setAttribute('cy', y); chd.setAttribute('opacity', 1);
-      let rowsT = [['Capital', money(p.cap), 'var(--teal)']];
-      if(p.row){
-        const r0 = p.row, wn = r0.endCap/r0.wkStartCap - 1, mnn = r0.endCap/r0.moStartCap - 1;
-        if(r0.type === 'win' || r0.type === 'loss' || r0.type === 'even') rowsT.push(['Día', pctS(r0.net*100), colOf(r0.net)], ['Decimal', decU(r0.factor), 'var(--text-faint)']);
-        else rowsT.push(['Día', r0.type === 'break' ? 'break day' : r0.type === 'pending' ? 'pendiente' : 'sin registro', 'var(--text-faint)']);
-        if(r0.evs.length > 1) rowsT.push(['Eventos', String(r0.evs.length), 'var(--text-faint)']);
-        rowsT.push(['Semana', pctS(wn*100), colOf(wn)], ['Mes', pctS(mnn*100), colOf(mnn)]);
-        if(Math.abs(r0.adj) > 1e-9) rowsT.push(['Ajuste cierre', (r0.adj>0?'+':'−') + money(Math.abs(r0.adj)), 'var(--gold)']);
-      }
-      const wr = wrap.getBoundingClientRect();
-      showTip(wrap, tip, '<div class="tt-head">' + (p.row ? fmtDayY(p.iso) : 'Capital inicial') + '</div>' + ttRows(rowsT), x, e.clientY - wr.top);
-    }
-    function leave(){ tip.classList.remove('show'); chl.setAttribute('opacity', 0); chd.setAttribute('opacity', 0); }
-    ov.addEventListener('pointermove', move); ov.addEventListener('pointerdown', move); ov.addEventListener('pointerleave', leave);
+    if(rows.length < 1 || !rows.some(r => r.evs.length)){ wrap.innerHTML = '<div class="hy-empty">Registra tu primer día para ver la gráfica.</div>'; wrap.dataset.ok = ''; CN.built = false; $('hyStats').innerHTML = ''; return; }
+    if(wrap.dataset.ok !== 'cn' || !CN.built || !document.getElementById('cnCv')){ cnMount(wrap); }
+    wrap.dataset.ok = 'cn';
+    CN.data = cnBuild(ch);
+    const months = cnMonths(); if(!CN.st.ym || months.indexOf(CN.st.ym) < 0) CN.st.ym = months[0];
+    $('cnMonth').innerHTML = months.map(m => '<option value="' + m + '"' + (m === CN.st.ym ? ' selected' : '') + '>' + esc(ymName(m)) + '</option>').join('');
+    if(!CN.custom) cnPreset(CN.st.range); else cnClamp();
+    cnMark(); cnResize();
     // estadísticas
     const evl = []; rows.forEach(r => r.evs.forEach(e => { if(e.type === 'win' || e.type === 'loss') evl.push(e.type); }));
     const res = rows.filter(r => r.type === 'win' || r.type === 'loss' || r.type === 'even');
